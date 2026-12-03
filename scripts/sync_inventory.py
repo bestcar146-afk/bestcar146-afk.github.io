@@ -730,7 +730,24 @@ def main():
     print('Published listings:',len(cars), 'Sources:',json.dumps(counts))
 if __name__=='__main__':
     try: main()
+    except urllib.error.HTTPError as exc:
+        print(f"API HTTP error: {exc.code}; previous snapshot retained", file=sys.stderr, flush=True)
+        sys.exit(1)
+    except urllib.error.URLError as exc:
+        print(f"API connection error: {type(exc.reason).__name__}; previous snapshot retained", file=sys.stderr, flush=True)
+        sys.exit(1)
+    except TimeoutError:
+        print("API request timed out; previous snapshot retained", file=sys.stderr, flush=True)
+        sys.exit(1)
     except Exception as exc:
-        print(str(exc) if isinstance(exc,ValueError) else 'Sync failed; previous snapshot retained',file=sys.stderr)
+        print(f"Sync failed: {type(exc).__name__}; previous snapshot retained", file=sys.stderr, flush=True)
+        if isinstance(exc, ValueError):
+            print(str(exc), file=sys.stderr, flush=True)
+        # Report code locations without dumping request headers or local variables.
+        tb = exc.__traceback__
+        while tb is not None:
+            frame = tb.tb_frame
+            print(f"  {Path(frame.f_code.co_filename).name}:{tb.tb_lineno} in {frame.f_code.co_name}", file=sys.stderr, flush=True)
+            tb = tb.tb_next
         sys.exit(1)
 
