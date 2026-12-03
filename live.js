@@ -4,6 +4,9 @@
   const PAGE_SIZE = 150;
   let liveLoading = false;
   let liveLoadedAt = null;
+  let partialInventory = false;
+  let refreshUnavailable = false;
+  let inventoryUnavailable = false;
 
   Object.assign(TXT.en, {
     sample_note: 'Sales-driven Encar and KB ChaChaCha listings, refreshed every six hours. The selection prioritizes models and model years that BEST CAR STAR customers actually buy.',
@@ -285,6 +288,8 @@
       id: 'BCS-' + sourceId,
       sourceId,
       details:x.details || null,
+      catalogStale:x.catalog_stale === true,
+      catalogCheckedAt:x.catalog_checked_at || null,
       source:String(pick(x,['source'],'Encar')),
       make:normalizeMakeName(pick(x,['manufacturer','Manufacturer','make','Make','brand','maker'],'Encar')),
       model:String(pick(x,['model','Model','modelName','model_name'],'Vehicle')),
@@ -413,9 +418,22 @@
     $('#carGrid').innerHTML=`<div class="empty"><h3>${t('live_error')}</h3><p>${String(err && err.message || '')}</p><button class="btn btn-primary" id="liveRetry">${t('retry')}</button></div>`;
     const r=document.getElementById('liveRetry'); if(r) r.onclick=()=>loadLiveInventory(true);
   }
+  function inventoryWarning() {
+    if(refreshUnavailable || !liveLoadedAt || Date.now()-liveLoadedAt.getTime()>48*3600000 || partialInventory) {
+      return lang==='fr'
+        ? 'Inventaire partiellement actualisé ou ancien — prix et disponibilité à reconfirmer avant achat.'
+        : 'Inventory is outdated or partially refreshed — prices and availability must be reconfirmed before purchase.';
+    }
+    return '';
+  }
+  window.bcsInventoryWarning = inventoryWarning;
   function updateMeta() {
     const tm = liveLoadedAt ? liveLoadedAt.toLocaleString(lang==='fr'?'fr-FR':'en-GB', {timeZone:'Asia/Seoul'})+' KST' : '';
-    metaNode().textContent=demoMode ? (lang==='fr'?'DÉMONSTRATION — annonces fictives, non disponibles à l’achat. Synchronisation en attente ou indisponible.':'DEMO — sample vehicles, not available to purchase. Sync pending or unavailable.') : `${inventory.filter(c=>c.source==='Encar').length} Encar + ${inventory.filter(c=>c.source==='KB ChaChaCha').length} KB ChaChaCha · ${t('last_updated')} ${tm} · ${t('live_test_note')}`;
+    if(inventoryUnavailable){
+      metaNode().textContent=lang==='fr'?'Inventaire temporairement indisponible.':'Inventory temporarily unavailable.';
+      return;
+    }
+    metaNode().textContent=demoMode ? (lang==='fr'?'DÉMONSTRATION — annonces fictives, non disponibles à l’achat. Synchronisation en attente ou indisponible.':'DEMO — sample vehicles, not available to purchase. Sync pending or unavailable.') : `${inventory.filter(c=>c.source==='Encar').length} Encar + ${inventory.filter(c=>c.source==='KB ChaChaCha').length} KB ChaChaCha · ${t('last_updated')} ${tm} · ${inventoryWarning() || t('live_test_note')}`;
   }
   function queryUrl() {
     const p=new URLSearchParams();
@@ -440,9 +458,13 @@
       const rows=extractCars(json);
       const mapped=rows.map(normalizeCar).filter(c=>c.sourceId && c.price>0 && c.make && c.model && c.photos.length>0);
       if(!mapped.length) throw new Error('No valid vehicle records returned by the live feed.');
+      const snapshotDate=new Date(json.updated_at || NaN);
+      if (!Number.isFinite(snapshotDate.getTime())) throw new Error('Invalid inventory timestamp');
       inventory=mapped;
-      liveLoadedAt=new Date(json.updated_at);
-      if (!Number.isFinite(liveLoadedAt.getTime()) || Date.now()-liveLoadedAt.getTime()>48*3600000) throw new Error('Stale inventory');
+      liveLoadedAt=snapshotDate;
+      partialInventory=json.partial_refresh===true || mapped.some(c=>c.catalogStale);
+      refreshUnavailable=false;
+      inventoryUnavailable=false;
       demoMode=false;
       const selectedMake=$('#makeFilter').value;
       const selectedFuel=$('#fuelFilter').value;
@@ -452,9 +474,14 @@
       if(selectedFuel && [...$('#fuelFilter').options].some(o=>o.value===selectedFuel)) $('#fuelFilter').value=selectedFuel;
       refreshLabels(); renderMakePicker(); renderCars(); updateMeta();
     } catch(e) {
-      demoMode=true; liveLoadedAt=null;
-      inventory=MOCK_CARS.map(c=>({...c,photos:[],source:'Demo'}));
-      populate(); refreshLabels(); renderMakePicker(); renderCars(); updateMeta();
+      refreshUnavailable=true;
+      if(liveLoadedAt && inventory.length && !demoMode){
+        populate(); refreshLabels(); renderMakePicker(); renderCars(); updateMeta();
+      } else {
+        demoMode=false; liveLoadedAt=null; inventory=[];
+        inventoryUnavailable=true;
+        populate(); refreshLabels(); renderMakePicker(); showError(e); updateMeta();
+      }
       console.error('BEST CAR STAR live Encar feed error',e);
     } finally { liveLoading=false; }
   }
