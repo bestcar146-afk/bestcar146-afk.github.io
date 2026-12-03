@@ -684,14 +684,23 @@ def main():
             params['page']=page
             req=urllib.request.Request('https://api.encarapi.com/api/catalog?'+urlencode(params),
                                       headers={'x-api-key':key,'Accept':'application/json'})
-            try:
-                with urllib.request.urlopen(req,timeout=120) as response: data=json.load(response)
-            except urllib.error.HTTPError as e:
-                print('Catalog search skipped:',search_term,'page',page,'HTTP',e.code,flush=True)
-                break
+            for attempt in range(1, 4):
+                print('Catalog search:',search_term,'page',page,'attempt',attempt,flush=True)
+                try:
+                    with urllib.request.urlopen(req,timeout=120) as response:
+                        data=json.load(response)
+                    break
+                except (urllib.error.URLError, TimeoutError, ValueError) as e:
+                    status=getattr(e,'code',None)
+                    retryable=status is None or status in (408,429,500,502,503,504)
+                    print('Catalog request failed:',search_term,'page',page,
+                          'HTTP '+str(status) if status else type(e).__name__,flush=True)
+                    if not retryable or attempt==3:
+                        raise
+                    import time
+                    time.sleep(10*attempt)
             if not isinstance(data,dict) or not isinstance(data.get('SearchResults'),list):
-                print('Catalog search returned unexpected data:',search_term,'page',page,flush=True)
-                break
+                raise ValueError('Unexpected catalog response; previous snapshot retained')
             rows=data['SearchResults']
             for row in rows:
                 car=normalize(row)
@@ -721,6 +730,7 @@ def main():
             continue
         publishable.append(car)
     cars=publishable
+    if not cars: raise ValueError('No publishable listings; previous snapshot retained')
     print('Recovered photo sets:',recovered,'Removed photo-less/stale listings:',removed_no_photo,flush=True)
     counts={s:sum(c['source']==s for c in cars) for s in ('Encar','KB ChaChaCha')}
     output={'updated_at':datetime.now(timezone.utc).isoformat(),'provider':'EnCarAPI',
