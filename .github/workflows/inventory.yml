@@ -54,23 +54,66 @@ jobs:
               if git pull --rebase origin main && git push; then
                 echo "Updates pushed after rebase."
               else
-                echo "Push skipped. Next scheduled sync will retry."
+                echo "::warning::Inventory push conflicted; restoring the committed snapshot before deployment."
+                git rebase --abort || true
+                git fetch origin main
+                git reset --hard origin/main
+                echo "INVENTORY_PUSH_CONFLICT=1" >> "$GITHUB_ENV"
               fi
             fi
           fi
       - name: Prepare public website only
         run: |
-          mkdir -p _site
-          cp index.html live.js _site/
-          if [ -f inventory.json ]; then cp inventory.json _site/; fi
-          if [ -f fx.json ]; then cp fx.json _site/; fi
+          python - <<'PY'
+          import json, shutil, subprocess
+          from pathlib import Path
+          out = Path('_site')
+          if out.exists():
+              shutil.rmtree(out)
+          out.mkdir()
+          roots = {'auction', 'accessories', 'assets'}
+          root_files = {'CNAME', '.nojekyll', 'index.html', 'live.js', 'stage3.js',
+                        'premium.js', 'inventory.json', 'fx.json', 'livraisons.html',
+                        'journeys.css', 'journeys.js', 'journeys.json', '404.html',
+                        'robots.txt', 'sitemap.xml', 'favicon.ico'}
+          public_suffixes = {'.html', '.css', '.js', '.mjs', '.json', '.webp',
+                             '.png', '.jpg', '.jpeg', '.svg', '.gif', '.ico',
+                             '.woff', '.woff2', '.ttf', '.avif', '.mp4', '.webm'}
+          for name in subprocess.check_output(['git','ls-files','-z']).decode().split('\0'):
+              if not name:
+                  continue
+              p = Path(name)
+              if name not in root_files:
+                  if p.parts[0] not in roots or p.suffix.lower() not in public_suffixes:
+                      continue
+                  if any(x.startswith('.') for x in p.parts):
+                      continue
+              if p.is_symlink() or not p.is_file():
+                  continue
+              dest = out / p
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(p, dest)
+          required = ['CNAME', 'index.html', 'live.js', 'stage3.js', 'premium.js',
+                      'inventory.json', 'auction/index.html', 'accessories/index.html',
+                      'assets/best-car-star-logo.webp']
+          for name in required:
+              if not (out / name).is_file():
+                  raise SystemExit('Missing required public file: ' + name)
+          if (out/'CNAME').read_text().strip() != 'bestcarstar.com':
+              raise SystemExit('Unexpected custom domain')
+          inventory = json.loads((out/'inventory.json').read_text(encoding='utf-8'))
+          if not isinstance(inventory.get('results'), list) or not inventory['results']:
+              raise SystemExit('Missing valid inventory snapshot')
+          print('Complete public site:', sum(p.is_file() for p in out.rglob('*')),
+                'files;', len(inventory['results']), 'vehicle records')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - uses: actions/deploy-pages@v4
       - name: Report sync failure
-        if: steps.fetch.outcome != 'success'
+        if: steps.fetch.outcome != 'success' || env.INVENTORY_PUSH_CONFLICT == '1'
         run: |
-          echo "Inventory refresh failed. Previous snapshot or clearly labelled demo remains available."
+          echo "Inventory refresh or save failed. Previous valid snapshot remains available."
           exit 1
 
