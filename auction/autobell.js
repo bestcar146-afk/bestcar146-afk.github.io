@@ -1,7 +1,7 @@
-/* Five public Auction Pro records; full galleries load only when opened. */
+/* Public Auction Pro records; full galleries load only when opened. */
 window.BCSAutobell=(()=>{
  const cache=new Map();
- const price=c=>c.currentBidKRW==null?'N:A':money(c.currentBidKRW/FX_KRW_PER_USD);
+ const price=c=>!(Number(c.currentBidKRW)>0)?'N:A':money(c.currentBidKRW/FX_KRW_PER_USD);
  const stamp=value=>new Date(value).toLocaleString('en-GB',{timeZone:'Asia/Seoul'})+' KST';
  const deadline=c=>'<div class="bidding-countdown" data-demo="false" data-countdown="'+esc(c.close)+'" data-auction-status="'+esc(c.bidStatus)+'"></div><p class="auction-note">Bidding deadline: '+esc(stamp(c.close))+'</p>';
  function card(c){return '<article class="card"><div class="photo kolon-preview" data-preview="'+esc(c.id)+'"><img loading="lazy" class="vehicle-photo" src="'+esc(c.images[0])+'" alt="'+esc(c.make+' '+c.model)+'"><button type="button" class="kolon-prev" aria-label="Previous photo">‹</button><button type="button" class="kolon-next" aria-label="Next photo">›</button><span class="kolon-count" aria-live="polite">1 / 4</span><span class="badge source"><span class="auction-mark" data-auction="Autobell Smart Auction"></span></span><span class="badge open">Sample preview</span></div>'+deadline(c)+'<div class="body"><h3>'+esc(c.year+' '+c.make+' '+c.model)+'</h3><div class="trim">'+esc(c.trim)+'</div><div class="specs">'+esc(c.mileage.toLocaleString()+' km · '+c.fuel+' · '+c.transmission)+'</div><div class="pricebox"><div class="price-label">Starting price · USD</div><div class="start">'+price(c)+'</div></div><button class="btn btn-primary" data-id="'+esc(c.id)+'">View vehicle</button></div></article>';}
@@ -19,9 +19,12 @@ window.BCSAutobell=(()=>{
 })();
 (async()=>{try{
  const response=await fetch('/auction/data/autobell-summary.json',{cache:'no-store'});if(!response.ok)throw Error();const cars=await response.json();if(!Array.isArray(cars))throw Error('Invalid catalogue');
- cars.forEach(c=>{c.start=c.currentBidKRW==null?null:c.currentBidKRW/FX_KRW_PER_USD;});
+ cars.forEach(c=>{c.start=Number(c.currentBidKRW)>0?Number(c.currentBidKRW)/FX_KRW_PER_USD:null;});
  CARS.splice(0,CARS.length,...CARS.filter(c=>c.source!=='Autobell Smart Auction'),...cars);
- const make=$('#quickMake').value,year=$('#quickYear').value,model=$('#quickModel').value;
- $('#quickMake').replaceChildren(new Option('All brands',''));$('#quickYear').replaceChildren(new Option('All years',''));init();$('#quickMake').value=make;$('#quickYear').value=year;updateModels();$('#quickModel').value=model;render();
+ const year=$('#quickYear').value;
+ const years=[...new Set(CARS.map(c=>c.year).filter(Boolean))].sort((a,b)=>Number(b)-Number(a));
+ $('#quickYear').replaceChildren(new Option('All years',''),...years.map(y=>new Option(String(y),String(y))));
+ if(years.some(y=>String(y)===year))$('#quickYear').value=year;
+ render();
  const id=new URLSearchParams(location.search).get('vehicle');if(cars.some(c=>c.id===id))openCar(id);
-}catch{const note=document.createElement('p');note.textContent='Autobell samples could not load. Please refresh to retry.';$('#grid').before(note);}})();
+}catch(error){console.error('Autobell catalogue loading failed',error);const note=document.createElement('p');note.textContent='Autobell listings could not load. Please refresh to retry.';$('#grid').before(note);}})();
