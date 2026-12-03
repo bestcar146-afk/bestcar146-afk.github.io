@@ -674,9 +674,18 @@ def main():
     key=os.environ.get('ENCARAPI_KEY','').strip()
     if not key: raise ValueError('ENCARAPI_KEY repository secret is missing')
     candidates=[]; seen=set()
+    failed_searches=[]; consecutive_failures=0; successful_searches=0
+    catalog_checked_at=datetime.now(timezone.utc).isoformat()
+    try:
+        previous=json.loads(Path('inventory.json').read_text(encoding='utf-8'))
+        if not isinstance(previous,dict): previous={}
+    except (OSError,ValueError):
+        previous={}
+    old={str(c['id']):c for c in previous.get('results',[]) if isinstance(c,dict) and c.get('id')}
     common={'source':'encar,kbc','lang':'en','sort':'price_asc','fuel':'diesel','has_photos':'true',
             'exclude_duplicates':'true','exclude_prices':'1111,9999'}
     for search_term,limit,pages in TARGET_SEARCHES:
+        search_failed=False
         for page in range(1,pages+1):
             params=dict(common)
             params['model_search']=search_term
@@ -684,6 +693,7 @@ def main():
             params['page']=page
             req=urllib.request.Request('https://api.encarapi.com/api/catalog?'+urlencode(params),
                                       headers={'x-api-key':key,'Accept':'application/json'})
+            data=None
             for attempt in range(1, 4):
                 print('Catalog search:',search_term,'page',page,'attempt',attempt,flush=True)
                 try:
@@ -695,21 +705,62 @@ def main():
                     retryable=status is None or status in (408,429,500,502,503,504)
                     print('Catalog request failed:',search_term,'page',page,
                           'HTTP '+str(status) if status else type(e).__name__,flush=True)
-                    if not retryable or attempt==3:
+                    # Authentication, quota/rate limits and other non-transient HTTP
+                    # failures are not isolated model failures: preserve the whole snapshot.
+                    if not retryable or (status==429 and attempt==3):
                         raise
+                    if attempt==3:
+                        search_failed=True
+                        break
                     import time
                     time.sleep(10*attempt)
-            if not isinstance(data,dict) or not isinstance(data.get('SearchResults'),list):
-                raise ValueError('Unexpected catalog response; previous snapshot retained')
+            if search_failed or not isinstance(data,dict) or not isinstance(data.get('SearchResults'),list):
+                search_failed=True
+                print('Catalog search incomplete:',search_term,'page',page,flush=True)
+                break
             rows=data['SearchResults']
             for row in rows:
                 car=normalize(row)
                 if car and car['id'] not in seen:
+                    car['catalog_checked_at']=catalog_checked_at
+                    car['catalog_stale']=False
                     seen.add(car['id']); candidates.append(car)
             if len(rows)<limit:
                 break
+        if search_failed:
+            failed_searches.append(search_term)
+            consecutive_failures+=1
+            # A sustained provider outage should not burn through the entire catalog
+            # or publish a mostly incomplete replacement.
+            if consecutive_failures>=3:
+                raise ValueError('Three consecutive catalog searches failed; previous snapshot retained')
+        else:
+            successful_searches+=1
+            consecutive_failures=0
     print('Candidate listings collected:',len(candidates),flush=True)
-    if not candidates: raise ValueError('No valid listings; previous snapshot retained')
+    if not candidates or not successful_searches:
+        raise ValueError('No valid fresh listings; previous snapshot retained')
+    if len(failed_searches)*4>len(TARGET_SEARCHES):
+        raise ValueError('More than a quarter of catalog searches failed; previous snapshot retained')
+
+    # Recover prior records only for incomplete model searches. Fresh records
+    # always win on ID; cached entries keep their original catalog timestamp.
+    def compact(value):
+        return re.sub(r'[^a-z0-9]','',str(value).lower())
+    recovered_catalog=0
+    for ident,prior in old.items():
+        if ident in seen: continue
+        family=compact(demand_key(prior) or '')
+        model=compact(prior.get('model',''))
+        if not any(compact(term) in family or compact(term) in model for term in failed_searches):
+            continue
+        if not (prior.get('photos') or (prior.get('details') or {}).get('photos')):
+            continue
+        cached=dict(prior)
+        cached['catalog_checked_at']=prior.get('catalog_checked_at') or previous.get('updated_at')
+        cached['catalog_stale']=True
+        candidates.append(cached); seen.add(ident); recovered_catalog+=1
+    print('Incomplete searches:',failed_searches,'Recovered catalog candidates:',recovered_catalog,flush=True)
     cars=select_public(candidates)
     if len(cars)<PUBLIC_TARGET:
         print('Demand-matched candidate pool produced',len(cars),'listings',flush=True)
@@ -719,6 +770,17 @@ def main():
         if car.pop('_unavailable',False):
             print('Removed sold/unavailable listing from public inventory:',car.get('id'),flush=True)
             continue
+        prior=old.get(str(car['id']),{})
+        # Preserve same-vehicle cached details/photos if enrichment is temporarily
+        # unavailable; explicitly removed listings have already been excluded.
+        if not car.get('details') and prior.get('details'):
+            car['details']=prior['details']
+        raw_source='encar' if car['source']=='Encar' else 'kbc'
+        merged=[]
+        for raw in (car.get('photos') or []) + ((car.get('details') or {}).get('photos') or []) + (prior.get('photos') or []) + ((prior.get('details') or {}).get('photos') or []):
+            u=photo_url(raw,raw_source)
+            if u and u not in merged: merged.append(u)
+        if merged: car['photos']=merged
         detail_photos=((car.get('details') or {}).get('photos') or [])
         if not car.get('photos') and detail_photos:
             car['photos']=detail_photos
@@ -734,6 +796,8 @@ def main():
     print('Recovered photo sets:',recovered,'Removed photo-less/stale listings:',removed_no_photo,flush=True)
     counts={s:sum(c['source']==s for c in cars) for s in ('Encar','KB ChaChaCha')}
     output={'updated_at':datetime.now(timezone.utc).isoformat(),'provider':'EnCarAPI',
+            'partial_refresh':bool(failed_searches), 'failed_searches':failed_searches,
+            'cached_listing_count':sum(bool(c.get('catalog_stale')) for c in cars),
             'scope':'Sales-driven public selection based on BEST CAR STAR historical demand','source_counts':counts,'results':cars}
     target=Path('inventory.json'); temp=target.with_suffix('.tmp')
     temp.write_text(json.dumps(output,ensure_ascii=False,indent=2),encoding='utf-8'); temp.replace(target)
