@@ -236,6 +236,7 @@
             <details><summary>${tt('inspection')}</summary><div class="s3-section-body">${inspectionHtml}<div class="s3-note">${tt('data_caution')}</div></div></details>
             <details><summary>${tt('insurance')}</summary><div class="s3-section-body">${insuranceHtml}<div class="s3-note">${tt('data_caution')}</div></div></details>
           </div>
+          ${(typeof window.bcsInventoryWarning==='function' && window.bcsInventoryWarning())?'<div class="s3-note" role="status">'+esc(window.bcsInventoryWarning())+'</div>':''}
           <div class="s3-note">${tt('source')}: ${esc(c.source||'Korean Marketplace')}${checked?' · '+(lang==='fr'?'Détails vérifiés ':'Details checked ')+esc(checked)+' KST':''}</div>
         </section>
       </div>`;
