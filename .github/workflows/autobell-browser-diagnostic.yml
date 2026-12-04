@@ -1,0 +1,70 @@
+name: Diagnose public Autobell listing and galleries
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/autobell-browser-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Inspect public page network requests
+        run: |
+          python - <<'PY'
+          import json, re
+          from urllib.parse import urlsplit, parse_qsl
+          from playwright.sync_api import sync_playwright
+          host='www.autobellglobal.com'
+          known={'page','size','round','roundId','carKey','countryCode','isExcludeClosed','historyPopup'}
+          def describe(obj,depth=0):
+              if depth>=2: return type(obj).__name__
+              if isinstance(obj,dict):
+                  return {k:describe(v,depth+1) for k,v in obj.items() if isinstance(k,str) and re.fullmatch(r'[A-Za-z_][A-Za-z_0-9.-]{0,69}',k)}
+              if isinstance(obj,list):
+                  return {'length':len(obj),'first':describe(obj[0],depth+1) if obj else None}
+              return type(obj).__name__
+          def photos(obj):
+              if isinstance(obj,str): return int('/carimg/' in obj.lower() and bool(re.search(r'\.(jpg|jpeg|png|webp)(?:[?]|$)',obj,re.I)))
+              if isinstance(obj,dict): return sum(photos(v) for v in obj.values())
+              if isinstance(obj,list): return sum(photos(v) for v in obj)
+              return 0
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              context=browser.new_context(locale='en-US')
+              page=context.new_page()
+              seen=set()
+              def response(r):
+                  u=urlsplit(r.url)
+                  if u.hostname!=host or '/api/' not in u.path: return
+                  params={k:v if k in known and re.fullmatch(r'[A-Za-z0-9_-]{1,60}',v) else '[redacted]' for k,v in parse_qsl(u.query)}
+                  key=(u.path,json.dumps(params,sort_keys=True),r.request.method)
+                  if key in seen: return
+                  seen.add(key)
+                  print('REQUEST',r.request.method,u.path,json.dumps(params),'status',r.status,flush=True)
+                  try:
+                      data=r.json()
+                      body=data.get('data',data) if isinstance(data,dict) else data
+                      print('RESPONSE',u.path,'photo URL count',photos(body),'shape',json.dumps(describe(body))[:12000],flush=True)
+                  except Exception:
+                      pass
+              page.on('response',response)
+              for route in ['/auction/pro','/auction/procarinfo/GA247815/23242070/1161']:
+                  print('PUBLIC PAGE',route,flush=True)
+                  try:
+                      page.goto('https://'+host+route,wait_until='domcontentloaded',timeout=45000)
+                      page.wait_for_timeout(12000)
+                      print('PAGE TITLE',page.title(),'rendered vehicle images',page.locator('img[src*="/carimg/"]').count(),flush=True)
+                  except Exception as e:
+                      print('Public page unavailable',type(e).__name__,flush=True)
+              browser.close()
+          PY
