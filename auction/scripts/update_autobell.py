@@ -138,11 +138,16 @@ def build_record(item,raw):
         currentBidKRW=bid,start=None,priceBasis='currentBidPrice',currency='KRW',
         close=korean_timestamp(item['auctionBidEndDate']),opens=korean_timestamp(item.get('auctionBidStartDate')),
         auctionStart=korean_timestamp(item.get('auctionStartDate')),images=photos['MEDIUM'][:4],
-        inspected=bool(raw.get('performanceResult')),bidStatus='open' if item['auctStatus']=='PROCEEDING_AUCTION' else 'closed',
+        inspected=bool(raw.get('performanceResult') or raw.get('inspectionInfo') or raw.get('enInspectionInfo')),bidStatus='open' if item['auctStatus']=='PROCEEDING_AUCTION' else 'closed',
         sourceUrl=f"https://www.autobellglobal.com/auction/procarinfo/{key}/{item['roundId']}/{item['round']}",
         capturedAt=now, roundId=str(item['roundId']), galleryPhotoCount=len(photos['LARGE']))
+    performance=raw.get('performanceResult')
+    performance=performance if isinstance(performance,list) else []
     inspection=[{'part':' · '.join(str(v) for v in [r.get('chkCdRoodDescription'),r.get('chkCdSubDescription'),r.get('chkCdChildDescription')] if v),
-                 'result':r.get('funcChkBtnDescription') or 'Not specified'} for r in raw.get('performanceResult') or [] if isinstance(r,dict)]
+                 'result':r.get('funcChkBtnDescription') or 'Not specified'} for r in performance if isinstance(r,dict)]
+    translated=raw.get('enInspectionInfo')
+    if not inspection and isinstance(translated,dict):
+        inspection=[{'part':str(k),'result':str(v)} for k,v in translated.items() if isinstance(v,str) and v.strip()]
     overview={'Mileage':str(info['mileage'])+' km','Fuel':info['fuelTypeName'],'Transmission':info['gearBoxName'],
         'Drive':info.get('moveFormName'),'Engine':str(info.get('displacement'))+' cc','Seats':info.get('seatCount'),
         'Color':info.get('colorName'),'VIN':info.get('vin'),'Steering':info.get('steeringPositionName'),
@@ -154,7 +159,7 @@ def build_record(item,raw):
             if not isinstance(v,dict): continue
             options.append(' · '.join(str(v[k]) for k in ['code2EngName','code3EngName'] if v.get(k)))
     detail=dict(id=summary['id'],overview=overview,images=photos['LARGE'],thumbnails=photos.get('THUMB') or photos['MEDIUM'],
-        inspection=inspection,options=list(dict.fromkeys(options)),conditionReport=raw.get('performanceImage'),
+        inspection=inspection,options=list(dict.fromkeys(options)),conditionReport=raw.get('performanceImage') if isinstance(raw.get('performanceImage'),str) else None,
         mechanicComment=raw.get('performanceResultMemo'))
     return summary,detail
 
@@ -168,7 +173,7 @@ def price_value(value):
 def list_all():
     rows=[]; seen=set()
     for page in range(1,MAX_PAGES+1):
-        batch=get('buyerAuctionCar/proAuctionCarFilterList',page=page,size=PAGE_SIZE,countryCode='en',isExcludeClosed='true')
+        batch=get('buyerAuctionCar/proAuctionCarFilterList',page=page,size=PAGE_SIZE,countryCode='US',isExcludeClosed='false')
         if not isinstance(batch,list):
             raise ValueError('Invalid Autobell catalogue page')
         if not batch:
@@ -214,9 +219,29 @@ def detail_request(item,mode):
     params={'carKey':item['carKey'],'roundId':item['roundId']}
     if mode is not None:
         params['historyPopup']=mode
-    raw=get('buyerAuctionCar/info',**params)
+    raw=get('buyerAuctionCar/proInfo',**params)
     if not isinstance(raw,dict) or raw.get('carKey')!=item['carKey']:
         raise ValueError('Vehicle detail mismatch')
+    info=raw.get('info')
+    if not isinstance(info,dict):
+        raise ValueError('Missing vehicle specifications')
+    # This is the separate gallery request observed in Autobell's public browser.
+    public_id=info.get('publicAuctionId')
+    round_id=item['roundId']
+    if not re.fullmatch(r'[0-9]+',str(public_id)) or not re.fullmatch(r'[0-9]+',str(round_id)):
+        raise ValueError('Missing public auction gallery identity')
+    if item['carKey']=='GA247815' and str(round_id)=='23242070' and str(public_id)!='37483':
+        raise ValueError('Example gallery identity differs from browser-observed ID')
+    photos=get(f'file/proAuction/round/{round_id}/car/{public_id}')
+    if not isinstance(photos,dict):
+        raise ValueError('Invalid public gallery response')
+    raw=dict(raw,thumbnailResource=photos)
+    # EVAL is a separate evaluation image, not a vehicle photo.
+    evaluation=collect_urls(photos.get('EVAL') or [],True)
+    if evaluation and not raw.get('performanceImage'):
+        raw['performanceImage']=evaluation[0]
+    if len(gallery(item,raw)['LARGE'])<2:
+        raise ValueError('Public full gallery returned fewer than two photos')
     return raw
 
 def probe_detail(item):
@@ -272,15 +297,18 @@ def main():
     entries=list(selected.values())
     print('Autobell source rows:',len(rows),'active unique vehicles:',len(entries),flush=True)
     if not entries:
-        publish([])
-        return
+        raise ValueError('No active Autobell records from public list; previous snapshot retained')
     example=next((x for x in entries if x['carKey']=='GA247815' and str(x['roundId'])=='23242070'),None)
     probe=example or entries[0]
-    preferred,probe_count=probe_detail(probe)
-    if probe_count<2 and probe is not entries[0]:
-        mode,count=probe_detail(entries[0])
-        if count>probe_count: preferred,probe_count=mode,count
-    print('Autobell selected detail mode:',preferred,'probe photos:',probe_count,flush=True)
+    # Match the public page's proInfo request, then load its separate file gallery.
+    preferred='true'
+    try:
+        test_raw=detail_request(probe,preferred)
+        probe_count=len(gallery(probe,test_raw)['LARGE'])
+        print('Autobell verified separate gallery:',probe['carKey'],'photos:',probe_count,flush=True)
+    except (urllib.error.URLError,TimeoutError,ValueError,KeyError,TypeError) as exc:
+        print('Autobell gallery probe failed:',probe['carKey'],type(exc).__name__,str(exc) if isinstance(exc,ValueError) else '',flush=True)
+        raise
     old=load_previous()
     def convert(item):
         previous=old.get('AUTOBELL-'+item['carKey'])
@@ -288,25 +316,13 @@ def main():
         if matching:
             try:
                 age=(now-datetime.fromisoformat(previous[0]['capturedAt'])).total_seconds()
-                if 0<=age<DETAIL_REFRESH_SECONDS and (len(previous[1]['images'])>1 or probe_count<2):
+                if 0<=age<DETAIL_REFRESH_SECONDS and len(previous[1]['images'])>1:
                     return refreshed_cached(item,previous), 'cached'
             except (TypeError,ValueError,KeyError):
                 pass
         try:
             raw=detail_request(item,preferred)
-            try: photos=gallery(item,raw)
-            except ValueError: photos=None
-            if not photos or (probe_count>1 and len(photos['LARGE'])<2):
-                for alternative in ('false',None,'true'):
-                    if alternative==preferred: continue
-                    try:
-                        other=detail_request(item,alternative); g=gallery(item,other)
-                        if photos is None or len(g['LARGE'])>len(photos['LARGE']):
-                            raw,photos=other,g
-                        if len(photos['LARGE'])>1: break
-                    except (urllib.error.URLError,TimeoutError,ValueError,KeyError,TypeError):
-                        continue
-            if not photos: raise ValueError('No genuine returned vehicle photograph')
+            photos=gallery(item,raw)
             if matching and len(previous[1]['images'])>len(photos['LARGE']):
                 return refreshed_cached(item,previous),'cached'
             return build_record(item,raw),'fresh'
@@ -320,11 +336,12 @@ def main():
             if record: records.append(record)
             if n%100==0: print('Autobell processed',n,'/',len(entries),counts,flush=True)
     print('Autobell detail results:',counts,flush=True)
+    print('Autobell multi-photo records:',sum(len(d['images'])>1 for _,d in records),flush=True)
     if not records:
         raise ValueError('No usable Autobell details; previous snapshot retained')
     # A catastrophic detail outage must not overwrite a substantially larger valid snapshot.
     valid_old=sum(same_round(item,old.get('AUTOBELL-'+item['carKey'])) is True for item in entries)
-    if counts['missing']>len(entries)*0.20 and len(records)<valid_old:
+    if counts['missing']>len(entries)*0.20:
         raise ValueError('Widespread detail failures; previous snapshot retained')
     publish(records)
     if counts['missing']:
