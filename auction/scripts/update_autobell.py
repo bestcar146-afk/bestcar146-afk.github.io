@@ -85,7 +85,13 @@ def gallery(item, raw):
     for u in urls:
         p=urllib.parse.urlsplit(u)
         key=(p.netloc,re.sub(r'_(?:M|S)(?=\.[^.]+$)','',p.path,flags=re.I))
-        rank=0 if re.search(r'_S\.[^.]+
+        suffix=Path(p.path).stem.upper()
+        rank=0 if suffix.endswith('_S') else 1 if suffix.endswith('_M') else 2
+        if key not in unique or rank>unique[key][0]:
+            unique[key]=(rank,u)
+    urls=[x[1] for x in unique.values()]
+    if urls:
+        return {'MEDIUM':urls,'LARGE':urls,'THUMB':urls}
     raise ValueError('No genuine vehicle photo URLs in returned gallery fields')
 
 def response_shape(obj, depth=0):
