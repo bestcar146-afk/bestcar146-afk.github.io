@@ -47,14 +47,14 @@
   .hero .btn-secondary{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px)}
   .hero .btn-secondary:hover{background:rgba(255,255,255,.12)}
   .hero .status-note{color:#94a3b8;margin-top:25px}.hero .dot{background:#34d399;box-shadow:0 0 13px rgba(52,211,153,.8)}
-  .bcs-hero-panel{background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:24px;backdrop-filter:blur(16px);box-shadow:0 25px 70px rgba(0,0,0,.28)}
-  .bcs-panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,.10)}
+  .bcs-hero-panel{background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:16px;backdrop-filter:blur(16px);box-shadow:0 25px 70px rgba(0,0,0,.28)}
+  .bcs-panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.10)}
   .bcs-panel-title{font-size:17px;font-weight:850;color:#fff}.bcs-panel-sub{font-size:11px;color:#94a3b8;margin-top:4px}
   .bcs-panel-live{font-size:10px;font-weight:900;letter-spacing:.08em;color:#86efac;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.24);padding:6px 9px;border-radius:8px}
-  .bcs-panel-items{display:grid;gap:11px}
-  .bcs-panel-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(2,6,23,.42);border:1px solid rgba(148,163,184,.11);padding:13px;border-radius:14px}
+  .bcs-panel-items{display:grid;gap:7px}
+  .bcs-panel-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(2,6,23,.42);border:1px solid rgba(148,163,184,.11);padding:8px 10px;border-radius:12px}
   .bcs-panel-item-left{display:flex;align-items:center;gap:11px}
-  .bcs-panel-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(37,99,235,.16);color:#7dd3fc;font-size:18px}
+  .bcs-panel-icon{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(37,99,235,.16);color:#7dd3fc;font-size:18px}
   .bcs-panel-label{font-size:11px;color:#94a3b8}.bcs-panel-value{font-size:13px;color:#fff;font-weight:800;margin-top:2px}
   .bcs-panel-check{color:#34d399;font-weight:900}
   .main{position:relative;z-index:5;margin-top:-66px;padding:0 0 72px}
@@ -156,12 +156,14 @@
     const copy=document.createElement('div');copy.className='bcs-hero-copy';
     kids.forEach(el=>copy.appendChild(el));
     const panel=document.createElement('aside');panel.className='bcs-hero-panel';
+    Object.assign(TXT.en,{panel_title:'Korean Market Access',panel_cars:'Selected vehicles',panel_booking:'Book via WhatsApp'});
+    Object.assign(TXT.fr,{panel_title:'Accès au marché coréen',panel_cars:'Véhicules sélectionnés',panel_booking:'Réservation via WhatsApp'});
     panel.innerHTML=`
-      <div class="bcs-panel-head"><div><div class="bcs-panel-title">Korean Market Access</div><div class="bcs-panel-sub">One point of access for overseas buyers</div></div><span class="bcs-panel-live">LIVE FEED</span></div>
+      <div class="bcs-panel-head"><div class="bcs-panel-title" data-i18n="panel_title">${t('panel_title')}</div></div>
       <div class="bcs-panel-items">
-        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">🚘</span><div><div class="bcs-panel-label">Direct purchase inventory</div><div class="bcs-panel-value">Encar + KB ChaChaCha</div></div></div><span class="bcs-panel-check">✓</span></div>
-        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">🌍</span><div><div class="bcs-panel-label">Buyer interface</div><div class="bcs-panel-value">English + Français</div></div></div><span class="bcs-panel-check">✓</span></div>
-        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">💬</span><div><div class="bcs-panel-label">Vehicle booking</div><div class="bcs-panel-value">Direct WhatsApp request</div></div></div><span class="bcs-panel-check">✓</span></div>
+        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">🚘</span><div class="bcs-panel-value" data-i18n="panel_cars">${t('panel_cars')}</div></div><span class="bcs-panel-check">✓</span></div>
+        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">🌍</span><div class="bcs-panel-value">English + Français</div></div><span class="bcs-panel-check">✓</span></div>
+        <div class="bcs-panel-item"><div class="bcs-panel-item-left"><span class="bcs-panel-icon">💬</span><div class="bcs-panel-value" data-i18n="panel_booking">${t('panel_booking')}</div></div><span class="bcs-panel-check">✓</span></div>
       </div>`;
     grid.append(copy,panel);hc.appendChild(grid);
   }

@@ -9,7 +9,7 @@
   let inventoryUnavailable = false;
 
   Object.assign(TXT.en, {
-    sample_note: 'Sales-driven Encar and KB ChaChaCha listings, refreshed every six hours. The selection prioritizes models and model years that BEST CAR STAR customers actually buy.',
+    sample_note: 'Selected vehicles from Korea.',
     live_inventory: 'LIVE ENCAR INVENTORY',
     live_now: 'Live',
     loading_live: 'Loading marketplace listings…',
@@ -18,10 +18,10 @@
     last_updated: 'Last updated',
     source: 'Source',
     photos_unavailable: 'Photo unavailable',
-    live_test_note: 'Live test feed · availability must still be confirmed before purchase.'
+    live_test_note: 'Prices and availability confirmed before purchase.'
   });
   Object.assign(TXT.fr, {
-    sample_note: 'Annonces Encar et KB ChaChaCha sélectionnées selon les modèles et années réellement achetés par les clients BEST CAR STAR, puis actualisées toutes les six heures.',
+    sample_note: 'Sélection de véhicules en Corée.',
     live_inventory: 'INVENTAIRE ENCAR EN DIRECT',
     live_now: 'En direct',
     loading_live: 'Chargement des annonces automobiles…',
@@ -30,7 +30,7 @@
     last_updated: 'Dernière mise à jour',
     source: 'Source',
     photos_unavailable: 'Photo indisponible',
-    live_test_note: 'Flux de test en direct · la disponibilité doit toujours être confirmée avant achat.'
+    live_test_note: 'Prix et disponibilité confirmés avant achat.'
   });
 
   Object.assign(TXT.en,{automatic:'Automatic',manual:'Manual',white:'White',black:'Black',gray:'Gray',silver:'Silver'});
@@ -421,19 +421,18 @@
   function inventoryWarning() {
     if(refreshUnavailable || !liveLoadedAt || Date.now()-liveLoadedAt.getTime()>48*3600000 || partialInventory) {
       return lang==='fr'
-        ? 'Inventaire partiellement actualisé ou ancien — prix et disponibilité à reconfirmer avant achat.'
-        : 'Inventory is outdated or partially refreshed — prices and availability must be reconfirmed before purchase.';
+        ? 'Inventaire possiblement ancien. Prix et disponibilité à confirmer.'
+        : 'Inventory may be outdated. Prices and availability must be confirmed.';
     }
     return '';
   }
   window.bcsInventoryWarning = inventoryWarning;
   function updateMeta() {
-    const tm = liveLoadedAt ? liveLoadedAt.toLocaleString(lang==='fr'?'fr-FR':'en-GB', {timeZone:'Asia/Seoul'})+' KST' : '';
     if(inventoryUnavailable){
       metaNode().textContent=lang==='fr'?'Inventaire temporairement indisponible.':'Inventory temporarily unavailable.';
       return;
     }
-    metaNode().textContent=demoMode ? (lang==='fr'?'DÉMONSTRATION — annonces fictives, non disponibles à l’achat. Synchronisation en attente ou indisponible.':'DEMO — sample vehicles, not available to purchase. Sync pending or unavailable.') : `${inventory.filter(c=>c.source==='Encar').length} Encar + ${inventory.filter(c=>c.source==='KB ChaChaCha').length} KB ChaChaCha · ${t('last_updated')} ${tm} · ${inventoryWarning() || t('live_test_note')}`;
+    metaNode().textContent=demoMode ? (lang==='fr'?'DÉMONSTRATION — annonces fictives, non disponibles à l’achat. Synchronisation en attente ou indisponible.':'DEMO — sample vehicles, not available to purchase. Sync pending or unavailable.') : (inventoryWarning() || t('live_test_note'));
   }
   function queryUrl() {
     const p=new URLSearchParams();
