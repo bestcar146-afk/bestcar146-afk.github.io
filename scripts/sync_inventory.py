@@ -670,6 +670,184 @@ def enrich(cars,key):
             print('Encar photo galleries: min',min(counts),'max',max(counts),
                   'average',round(sum(counts)/len(counts),1),flush=True)
 
+
+# Direct-purchase additions from the latest-edited 2026 Global compte workbook
+# (read 2026-12-05; only model names and inferred model years, no private transactions).
+# Preserve the existing inventory selection. Add the cheapest two unique eligible
+# listings for each exact purchased model/model-year across both marketplaces.
+PURCHASED_2026 = [
+    ("Audi A6", "a6", "audi", "(?:new )?a6", [2012,2014]),
+    ("Audi Q3", "q3", "audi", "q3", [2015]),
+    ("Audi Q5", "q5", "audi", "q5", [2011,2012,2014,2015,2020]),
+    ("Audi Q7", "q7", "audi", "q7", [2010,2011,2012,2014,2015]),
+    ("Audi SQ5", "sq5", "audi", "sq5", [2014]),
+    ("Audi TTS", "tts", "audi", "(?:tt s|tts)", [2019]),
+    ("BMW 1 Series", "1 series", "bmw", "1 series|1series", [2014,2015]),
+    ("BMW 3 Series E90", "3 series", "bmw", "3 series.*e90|3 series|3series.*e90", [2010,2011]),
+    ("BMW X1", "x1", "bmw", "x1", [2013]),
+    ("BMW X3", "x3", "bmw", "x3", [2011,2012,2013,2014]),
+    ("BMW X4", "x4", "bmw", "x4", [2015]),
+    ("BMW X5", "x5", "bmw", "x5", [2010,2011,2012]),
+    ("BMW X6", "x6", "bmw", "x6", [2011,2012,2013,2016]),
+    ("Chevrolet Captiva", "captiva", "chevrolet", "(?:new )?captiva", [2012,2013,2014,2015]),
+    ("Chevrolet Cruze", "cruze", "chevrolet", "(?:new |all new )?cruze", [2011,2012,2013,2014]),
+    ("Chevrolet Malibu", "malibu", "chevrolet", "(?:the |all |new )*malibu", [2014,2015]),
+    ("Chevrolet Orlando", "orlando", "chevrolet", "orlando", [2013,2014,2016]),
+    ("Chevrolet Spark", "spark", "chevrolet", "(?:the |all |new )*spark", [2010,2011,2012,2015]),
+    ("Citroen C4", "c4", "citroen", "c4", [2015,2018]),
+    ("Citroen DS4", "ds4", "citroen|ds", "ds ?4", [2012]),
+    ("Daewoo Tractor", "tractor", "daewoo", "(?:.* )?tractor", [2014]),
+    ("Daewoo Truck", "daewoo", "daewoo", "(?:.* )?truck", [2010]),
+    ("Ford Ranger", "ranger", "ford", "ranger", [2021]),
+    ("Hyundai Accent", "accent", "hyundai", "(?:new )?accent", [2011,2012,2015]),
+    ("Hyundai All New Tucson", "all new tucson", "hyundai", "all new tucson", [2016,2017,2018]),
+    ("Hyundai Avante", "avante", "hyundai", "(?:the |all |new )*avante", [2014]),
+    ("Hyundai Galloper", "galloper", "hyundai", "galloper", [1999,2000,2002]),
+    ("Hyundai Grand Starex", "grand starex", "hyundai", "grand starex", [2009,2010,2011,2012,2013,2014,2015,2016]),
+    ("Hyundai i30", "i30", "hyundai", "(?:the |all |new )*i30", [2012,2014]),
+    ("Hyundai i40", "i40", "hyundai", "(?:the |new )*i40", [2012]),
+    ("Hyundai Maxcruz", "maxcruz", "hyundai", "max ?cruz", [2014,2015,2016,2017]),
+    ("Hyundai Mighty", "mighty", "hyundai", "(?:e )?mighty", [2005,2007,2008,2011,2012,2013,2014]),
+    ("Hyundai Porter II", "porter", "hyundai", "(?:new )?porter", [2011,2012,2014]),
+    ("Hyundai Santa Fe DM", "santa fe dm", "hyundai", "santa ?fe dm", [2013,2014,2015,2016]),
+    ("Hyundai Starex", "starex", "hyundai", "starex(?:$| (?!grand))", [2005,2010]),
+    ("Hyundai Terracan", "terracan", "hyundai", "terracan", [2001,2002,2003,2004,2005,2006,2007]),
+    ("Hyundai Tucson ix", "tucson", "hyundai", "(?:new )?tucson(?: ix)?$", [2010,2011,2012,2013,2014]),
+    ("Hyundai Veloster", "veloster", "hyundai", "(?:the |new )*veloster", [2012]),
+    ("Jeep Wrangler", "wrangler", "jeep", "wrangler", [2011,2012,2014,2015]),
+    ("Kia All New Carnival", "all new carnival", "kia", "all new carnival", [2015,2016,2017,2018,2019]),
+    ("Kia All New Sorento", "all new sorento", "kia", "all new sorento", [2015,2016,2017]),
+    ("Kia Bongo III", "bongo", "kia", "(?:new )?bongo", [2010,2011,2012,2014,2016]),
+    ("Kia Carnival", "carnival", "kia", "(?:the |all |grand |new )*carnival", [2023]),
+    ("Kia Mohave", "mohave", "kia", "(?:the |new )*mohave", [2012,2013,2015]),
+    ("Kia Morning", "morning", "kia", "(?:the |all |new )*morning|picanto", [2009,2010,2012,2013]),
+    ("Kia New Sorento R", "new sorento r", "kia", "new sorento ?r", [2011,2013,2014]),
+    ("Kia Pride", "pride", "kia", "(?:the |all |new )*pride", [2006,2007,2008,2010,2011]),
+    ("Kia Sorento R", "sorento r", "kia", "sorento ?r", [2010,2011,2012]),
+    ("Kia Soul", "soul", "kia", "(?:the |all |new )*soul", [2010,2012,2013,2014]),
+    ("Kia Sportage 4 Gen", "sportage", "kia", "(?:the suv |the |new )?sportage (?:4(?:th)?(?: gen(?:eration)?)?|ql)|(?:the suv |the |new )?sportage$", [2016,2017,2018]),
+    ("Kia Sportage R", "sportage r", "kia", "(?:new )?sportage ?r", [2011,2012,2013,2014,2015,2016]),
+    ("Kia The New Carnival", "new carnival", "kia", "(?:the|grand) new carnival", [2019]),
+    ("Land Rover Range Rover Sport", "range rover sport", "landrover|rangerover", "(?:all new |new )?range rover sport", [2017]),
+    ("Mercedes-Benz B-Class", "b class", "mercedesbenz", "b class|b200", [2012]),
+    ("Mercedes-Benz GLA", "gla", "mercedesbenz", "gla", [2015,2016]),
+    ("Mercedes-Benz GLC", "glc", "mercedesbenz", "glc", [2017]),
+    ("Mercedes-Benz GLE", "gle", "mercedesbenz", "gle", [2016]),
+    ("Mercedes-Benz GLK", "glk", "mercedesbenz", "glk", [2010]),
+    ("Mini Countryman", "countryman", "mini", "(?:.* )?countryman", [2012,2013,2014,2015,2016]),
+    ("Peugeot 3008", "3008", "peugeot", "(?:new )?3008", [2014]),
+    ("Peugeot 308", "308", "peugeot", "(?:new )?308", [2012]),
+    ("Porsche Cayenne", "cayenne", "porsche", "(?:new )?cayenne", [2012,2013,2014]),
+    ("Renault Samsung QM3", "qm3", "renaultsamsung", "qm3", [2014,2015]),
+    ("Renault Samsung QM5", "qm5", "renaultsamsung", "(?:new )?qm5", [2011,2013]),
+    ("SsangYong Korando", "korando", "ssangyong", "(?:new )?korando(?: c)?$", [2012,2013]),
+    ("SsangYong Korando Sports", "korando sports", "ssangyong", "korando sports?", [2013,2014,2016]),
+    ("SsangYong Korando Turismo", "korando turismo", "ssangyong", "(?:korando|grand) turismo", [2014,2015,2016]),
+    ("SsangYong Rexton", "rexton", "ssangyong", "(?:new )?rexton$", [2013]),
+    ("SsangYong Rexton W", "rexton w", "ssangyong", "rexton ?w", [2013,2014,2015,2017]),
+    ("Toyota RAV4", "rav4", "toyota", "rav ?4", [2019]),
+    ("Volkswagen CC", "cc", "volkswagen", "(?:new |passat )?cc", [2011]),
+    ("Volkswagen Golf", "golf", "volkswagen", "(?:new )?golf", [2011,2012,2013,2014]),
+    ("Volkswagen Jetta", "jetta", "volkswagen", "(?:new )?jetta", [2012]),
+    ("Volkswagen Scirocco", "scirocco", "volkswagen", "(?:new )?scirocco", [2012,2013]),
+    ("Volkswagen Tiguan", "tiguan", "volkswagen", "(?:new |all new )?tiguan", [2012,2013,2014,2015,2016]),
+    ("Volkswagen Touareg", "touareg", "volkswagen", "(?:new |all new )?touareg", [2014,2016]),
+]
+
+def purchase_make(value):
+    import unicodedata
+    value=unicodedata.normalize('NFKD',str(value or '')).encode('ascii','ignore').decode().lower()
+    value=re.sub(r'[^a-z0-9]','',value)
+    if value.startswith('chevrolet'): return 'chevrolet'
+    if value in ('kgmobilityssangyong','kgmobility','kgm','ssangyong'): return 'ssangyong'
+    if value in ('renaultkoreasamsung','renaultsamsung','renaultkorea','renault','samsung'): return 'renaultsamsung'
+    if value in ('mercedesbenz','mercedes','benz'): return 'mercedesbenz'
+    if value in ('tataDaewoo'.lower(),'daewoo'): return 'daewoo'
+    return value
+
+def purchase_model(value):
+    import unicodedata
+    value=unicodedata.normalize('NFKD',str(value or '')).encode('ascii','ignore').decode().lower()
+    value=re.sub(r'[^a-z0-9]+',' ',value).strip()
+    return value
+
+def purchase_match(car, make_pattern, model_pattern, year):
+    if car.get('year') != year: return False
+    if not re.fullmatch(make_pattern,purchase_make(car.get('manufacturer'))): return False
+    model=purchase_model(car.get('model'))
+    # Strip generation chassis codes only when the original model pattern can
+    # still match; don't turn different named generations into the same model.
+    return bool(re.match(r'^(?:'+model_pattern+r')(?:\b|$)',model))
+
+def purchase_price_rank(car):
+    mileage=car.get('mileage_km')
+    return (car['price_krw'],mileage if isinstance(mileage,(int,float)) else 999999999,str(car['id']))
+
+def search_purchased_2026(key, existing_candidates):
+    # Exact-year queries prevent the cheapest cars of another model year from
+    # crowding out the requested year. Reuse only fresh candidates on error.
+    from time import sleep
+    jobs=[(name,term,make,model,year) for name,term,make,model,years in PURCHASED_2026 for year in years]
+    def search(job):
+        name,term,make,model,year=job
+        matches={}
+        for car in existing_candidates:
+            if not car.get('catalog_stale') and purchase_match(car,make,model,year):
+                matches[car['id']]=car
+        failed=False
+        for page in range(1,5):
+            params={'source':'encar,kbc','lang':'en','sort':'price_asc','fuel':'diesel',
+                    'has_photos':'true','exclude_duplicates':'true','exclude_prices':'1111,9999',
+                    'model_search':term,'min_year':year,'max_year':year,'limit':40,'page':page}
+            req=urllib.request.Request('https://api.encarapi.com/api/catalog?'+urlencode(params),
+                headers={'x-api-key':key,'Accept':'application/json'})
+            data=None
+            for attempt in range(2):
+                try:
+                    with urllib.request.urlopen(req,timeout=35) as resp: data=json.load(resp)
+                    if not isinstance(data,dict) or not isinstance(data.get('SearchResults'),list):
+                        raise ValueError('Invalid catalog response')
+                    break
+                except (urllib.error.URLError,TimeoutError,ValueError) as exc:
+                    if getattr(exc,'code',None) in (401,403,429): break
+                    if attempt==0: sleep(2)
+            if not isinstance(data,dict) or not isinstance(data.get('SearchResults'),list):
+                failed=True
+                break
+            rows=data['SearchResults']
+            page_matches=[]
+            for row in rows:
+                try: car=normalize(row)
+                except (TypeError,ValueError): continue
+                if car and purchase_match(car,make,model,year) and car.get('photos'):
+                    car['catalog_checked_at']=datetime.now(timezone.utc).isoformat()
+                    car['catalog_stale']=False
+                    matches[car['id']]=car
+                    page_matches.append(car)
+            # The API sorts price ascending, so two matching cars from its pages
+            # are sufficient. Existing fresh candidates are compared as well.
+            if len(page_matches)>=2 or (len(matches)>=2 and page>1) or len(rows)<40: break
+        best=sorted(matches.values(),key=purchase_price_rank)[:2]
+        return name,year,best,failed
+
+    added={}
+    fulfilled=0
+    failed_jobs=0
+    missing=[]
+    # Bounded concurrency protects the provider and avoids a serial 209-query run.
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for name,year,best,failed in pool.map(search,jobs):
+            failed_jobs+=int(failed)
+            fulfilled+=int(len(best)==2)
+            if len(best)<2: missing.append((name,year,len(best)))
+            for car in best:
+                car['preference_2026']=DEMAND_2026.get(demand_key(car),0)
+                added[car['id']]=car
+    print('2026 purchase model/year groups:',len(jobs),'with two:',fulfilled,
+          'incomplete queries:',failed_jobs,'unique cars:',len(added),flush=True)
+    print('2026 purchase groups with fewer than two eligible cars:',missing,flush=True)
+    return list(added.values())
+
 def main():
     key=os.environ.get('ENCARAPI_KEY','').strip()
     if not key: raise ValueError('ENCARAPI_KEY repository secret is missing')
@@ -764,6 +942,10 @@ def main():
     cars=select_public(candidates)
     if len(cars)<PUBLIC_TARGET:
         print('Demand-matched candidate pool produced',len(cars),'listings',flush=True)
+    # Add, rather than replace, the existing direct-purchase catalog.
+    historical=search_purchased_2026(key,candidates)
+    existing_ids={car['id'] for car in cars}
+    cars.extend(car for car in historical if car['id'] not in existing_ids)
     enrich(cars,key)
     publishable=[]; recovered=0; removed_no_photo=0
     for car in cars:
@@ -798,7 +980,7 @@ def main():
     output={'updated_at':datetime.now(timezone.utc).isoformat(),'provider':'EnCarAPI',
             'partial_refresh':bool(failed_searches), 'failed_searches':failed_searches,
             'cached_listing_count':sum(bool(c.get('catalog_stale')) for c in cars),
-            'scope':'Sales-driven public selection based on BEST CAR STAR historical demand','source_counts':counts,'results':cars}
+            'scope':'Sales-driven selection plus two cheapest eligible listings per purchased 2026 model/year','source_counts':counts,'results':cars}
     target=Path('inventory.json'); temp=target.with_suffix('.tmp')
     temp.write_text(json.dumps(output,ensure_ascii=False,indent=2),encoding='utf-8'); temp.replace(target)
     print('Published listings:',len(cars), 'Sources:',json.dumps(counts))
