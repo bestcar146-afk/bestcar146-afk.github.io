@@ -7,7 +7,7 @@ currentUser().then(renderLogin);
 db.auth.onAuthStateChange((_event,session)=>renderLogin(session?.user||null));
 window.BCSAccounts={
  async decorate(button){if(button.disabled)return;button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Submit pre-bid · approval required','Soumettre une pré-enchère · autorisation requise');try{const u=await currentUser();const active=await biddingEnabled(u);if(active){button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Review pre-bid','Vérifier la pré-enchère');}}catch(e){}},
- async sampleRequest(status){try{const u=await currentUser();if(await biddingEnabled(u)){message(status,tr('Your bidding access is active. This imported sample does not accept bids yet.','Votre accès aux enchères est actif. Cette annonce importée ne prend pas encore d’enchères.'));return;}await requestAccess(u);}catch(e){message(status,friendly(e),true);}},
+ async sampleRequest(status){try{const u=await currentUser();if(await biddingEnabled(u)){message(status,tr('Your bidding access is active. You can submit a pre-bid while this listing is open; it will be saved for BEST CAR STAR admin review, not sent to the auction house.','Votre accès aux enchères est actif. Vous pouvez soumettre une pré-enchère tant que cette annonce est ouverte ; elle sera enregistrée pour examen par l’administrateur BEST CAR STAR et ne sera pas transmise à la maison de vente.'));return;}await requestAccess(u);}catch(e){message(status,friendly(e),true);}},
  async request(){await requestAccess(await currentUser());},
  async submit(vehicle,amount,button,status){button.disabled=true;try{
  user=await currentUser();
