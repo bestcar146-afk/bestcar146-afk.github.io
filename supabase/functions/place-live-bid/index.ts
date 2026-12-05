@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const FEED_BASE = "https://bestcarstar.com/auction/data";
+const FEED_MAX_AGE_MS = 90 * 60 * 1000;
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
@@ -57,13 +58,19 @@ Deno.serve(async (request: Request) => {
 
   try {
     const provider = vehicleId.startsWith("AUTOBELL-") ? "autobell" : "kolon";
-    const [feed, fx] = await Promise.all([
+    const [feed, fx, refresh] = await Promise.all([
       json(`${FEED_BASE}/${provider}-summary.json`),
       provider === "autobell" ? json(`${FEED_BASE}/fx.json`) : Promise.resolve(null),
+      provider === "kolon" ? json("https://bestcarstar.com/auction/kolon-refresh.json") : Promise.resolve(null),
     ]);
     if (!Array.isArray(feed)) throw new Error("Live auction data is temporarily unavailable.");
     const listing = feed.find((item: Record<string, unknown>) => item?.id === vehicleId);
     if (!listing) return response(409, { code: "listing_unavailable", error: "This vehicle is no longer in the active listings." });
+
+    const feedUpdatedAt = Date.parse(provider === "kolon" ? refresh?.updated_at || "" : listing.capturedAt || "");
+    if (!Number.isFinite(feedUpdatedAt) || Date.now() - feedUpdatedAt > FEED_MAX_AGE_MS || feedUpdatedAt > Date.now() + 5 * 60 * 1000) {
+      return response(503, { code: "stale_listing_data", error: "The auction listing has not refreshed recently. Please try again shortly." });
+    }
 
     const close = typeof listing.close === "string" ? listing.close : "";
     if (listing.bidStatus !== "open" || !close || !Number.isFinite(Date.parse(close)) || Date.parse(close) <= Date.now()) {
