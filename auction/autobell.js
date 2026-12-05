@@ -16,10 +16,7 @@ window.BCSAutobell=(()=>{
  const response=await fetch('/auction/data/autobell-summary.json',{cache:'no-store'});if(!response.ok)throw Error();const cars=await response.json();if(!Array.isArray(cars))throw Error('Invalid catalogue');
  cars.forEach(c=>{c.start=BCSUI.positive(c.currentBidKRW)?Number(c.currentBidKRW)/FX_KRW_PER_USD:null;});
  CARS.splice(0,CARS.length,...CARS.filter(c=>c.source!=='Autobell Smart Auction'),...cars);
- const year=$('#quickYear').value;
- const years=[...new Set(CARS.map(c=>c.year).filter(Boolean))].sort((a,b)=>Number(b)-Number(a));
- $('#quickYear').replaceChildren(new Option(BCSUI.t('All years'),''),...years.map(y=>new Option(String(y),String(y))));
- if(years.some(y=>String(y)===year))$('#quickYear').value=year;
+ refreshYearOptions();
  render();
  const id=new URLSearchParams(location.search).get('vehicle');if(cars.some(c=>c.id===id))openCar(id);
 }catch(error){console.error('Autobell catalogue loading failed',error);const note=document.createElement('p');note.textContent=BCSUI.t('Autobell listings could not load. Please refresh to retry.');$('#grid').before(note);}})();
