@@ -173,7 +173,7 @@ window.addEventListener('bcs-accounts-ready',async()=>{
 
 (async()=>{try{const response=await fetch('/auction/data/kolon-summary.json',{cache:'no-store'});if(!response.ok)throw Error();const cars=await response.json();CARS.push(...cars);init();const id=new URLSearchParams(location.search).get('vehicle');if(id&&cars.some(c=>c.id===id))openCar(id);}catch{const note=document.createElement('p');note.textContent='Kolon catalogue could not load. Please refresh to retry.';$('#grid').before(note);}})();
 </script>
-<script src="/auction/sample-costs.js?v=20261205r1"></script>
+<script src="/auction/sample-costs.js?v=20261206r1"></script>
 <script src="/auction/autobell.js?v=20261205r2"></script>
 <script>
 window.addEventListener('bcs-saved-ready',()=>window.BCSSaved.decorate(CARS));
