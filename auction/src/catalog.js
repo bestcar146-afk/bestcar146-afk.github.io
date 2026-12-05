@@ -15,7 +15,8 @@ window.BCSAccounts={
  await ensureProfile(user);if(!await biddingEnabled(user)){await requestAccess(user);return;}
  if(!await reviewBid(vehicle.id,amount,false,vehicle))return;
  const saved=await saveBid(vehicle.id,amount,vehicle);
- message(status,tr(saved.is_demo?'Demo bid saved':'Pre-bid saved',saved.is_demo?'Enchère de démonstration enregistrée':'Pré-enchère enregistrée')+': '+money(saved.maximum_bid_usd)+tr('. View or update it in My Bids.','. Retrouvez-la dans Mes enchères.'));
+ const demo=saved.is_demo&&!vehicle.sample;
+ message(status,tr(demo?'Demo bid saved':'Pre-bid saved',demo?'Enchère de démonstration enregistrée':'Pré-enchère enregistrée')+': '+money(saved.maximum_bid_usd)+tr('. View or update it in My Bids.','. Retrouvez-la dans Mes enchères.'));
  sessionStorage.removeItem('bcs-pending-vehicle');sessionStorage.removeItem('bcs-pending-amount');
  }catch(e){message(status,friendly(e),true);}finally{button.disabled=false;status.classList.add('show');}},
  async vehicles(){const {data,error}=await db.from('vehicles').select('id,starting_bid_usd,bidding_closes_at,status,is_demo,auction_starts_at,registration_number,vin,photo_url');if(error)throw error;return data;}
