@@ -29,7 +29,7 @@
   [/가솔린\s*\+\s*전기|하이브리드/gi,['Hybrid','Hybride']],[/가솔린|휘발유/gi,['Gasoline','Essence']],[/디젤|경유/gi,['Diesel','Diesel']],[/전기/gi,['Electric','Électrique']],[/LPG|LPI/gi,['LPG','GPL']],[/자동변속기|오토매틱/gi,['Automatic','Automatique']],[/수동변속기/gi,['Manual','Manuelle']],[/프레스티지/gi,['Prestige','Prestige']],[/노블레스/gi,['Noblesse','Noblesse']],[/익스클루시브/gi,['Exclusive','Exclusive']],[/럭셔리/gi,['Luxury','Luxe']],[/프리미엄/gi,['Premium','Premium']],[/스마트/gi,['Smart','Smart']],[/모던/gi,['Modern','Moderne']],[/트렌디/gi,['Trendy','Tendance']],[/디럭스/gi,['Deluxe','Deluxe']],[/기본형/gi,['Standard','Standard']],[/세부등급\s*없음/gi,['Trim not specified','Finition non précisée']],[/노블/gi,['Noble','Noble']],[/터보/gi,['Turbo','Turbo']],[/특장/gi,['Special body','Carrosserie spéciale']],[/카고/gi,['Cargo','Cargo']],[/승인/gi,['seater','places']],[/인승/gi,['-seater',' places']],[/장축/gi,['Long wheelbase','Empattement long']],[/초장축/gi,['Extra-long wheelbase','Empattement extra-long']],[/더블캡/gi,['Double Cab','Double cabine']],[/슈퍼캡/gi,['Super Cab','Super cabine']],[/세단/gi,['Sedan','Berline']],[/왜건/gi,['Wagon','Break']],[/밴/gi,['Van','Fourgon']],[/트럭/gi,['Truck','Camion']],[/신형/gi,['New','Nouveau']],[/올\s*뉴/gi,['All-New','Tout nouveau']],[/더\s*뉴/gi,['New','Nouveau']],[/뉴/gi,['New','Nouveau']]
  ];
   for(const [re,pair] of phrases)s=s.replace(re,fr?pair[1]:pair[0]);
-  const more=[[ /최고급형/g,'Top trim','Haut de gamme' ],[/고급형/g,'High trim','Haut de gamme'],[/스페셜/g,'Special','Spéciale'],[/플러스/g,'Plus','Plus'],[/에디션/g,'Edition','Édition'],[/스타일/g,'Style','Style'],[/시그니처/g,'Signature','Signature'],[/프리미어/g,'Premier','Premier'],[/프라임/g,'Prime','Prime'],[/엘레강스/g,'Elegance','Élégance'],[/스포츠/g,'Sport','Sport'],[/리미티드/g,'Limited','Limitée'],[/해치백/g,'Hatchback','Berline à hayon'],[/웨건|왜건/g,'Wagon','Break'],[/장애인용/g,'Mobility adapted','Adapté PMR'],[/렌터카/g,'Rental','Location'],[/하이리무진/g,'High Limousine','Limousine haute'],[/리무진/g,'Limousine','Limousine'],[/프레지던트/g,'President','Président']];
+  const more=[[ /최고급형/g,'Top trim','Haut de gamme' ],[/고급형/g,'High trim','Haut de gamme'],[/스페셜/g,'Special','Spéciale'],[/플러스/g,'Plus','Plus'],[/에디션/g,'Edition','Édition'],[/스타일/g,'Style','Style'],[/시그니처/g,'Signature','Signature'],[/프리미어/g,'Premier','Premier'],[/프라임/g,'Prime','Prime'],[/엘레강스/g,'Elegance','Élégance'],[/스포츠/g,'Sport','Sport'],[/리미티드/g,'Limited','Limitée'],[/해치백/g,'Hatchback','Berline à hayon'],[/웨건|왜건/g,'Wagon','Break'],[/장애인용/g,'Mobility adapted','Adapté PMR'],[/렌터카/g,'Rental','Location'],[/하이리무진/g,'High Limousine','Limousine haute'],[/리무진/g,'Limousine','Limousine'],[/프레지던트/g,'President','Président'],[/마스터/g,'Master','Master'],[/마이스터/g,'Meister','Meister']];
   for(const [re,en,french] of more)s=s.replace(re,fr?french:en);
   if(/[가-힣]/.test(s))s=s.replace(/[가-힣]+/g,romanizeHangul);
   return s.replace(/\s+/g,' ').trim()||'N:A';
@@ -45,14 +45,16 @@
    if(alias)translated=modelNames[alias];
    if(!translated){const stripped=raw.replace(/^(?:(?:디\s*)?올\s*뉴|더\s*뉴|뉴|신형|구형|더\s*)\s*/,'').replace(/\s*\([^)]*\)\s*$/,'').trim();const base=stripped.split(/\s+/).find(x=>/[가-힣]/.test(x));translated=modelNames[stripped]||modelNames[base]||localizedText(base||stripped);}
   }
+  raw=raw.replace(/^(?:Kia|Hyundai|Genesis|Chevrolet|Renault Korea|KG Mobility)\s+/i,'').replace(/^The\s+(?=K9\b)/i,'');
   if(!translated){
    let cleaned=raw.replace(/^\d{4}\s+/,'').replace(/\([^)]*\)/g,' ').replace(/\b(?:the\s+)?(?:all\s*[- ]?new|new)\b/ig,' ').replace(/\bhybrid\b|\bhev\b|\belectric\b|\bev\b/ig,' ').replace(/\s+/g,' ').trim();
    if(/^sorento\s+r$/i.test(cleaned))cleaned='Sorento';
    const tokens=cleaned.split(/\s+/).filter(Boolean);translated=tokens.map((word,i)=>/^(?:[A-Z0-9-]{1,4}|\d+(?:\.\d+)?[a-z]*)$/i.test(word)&&/[0-9]/.test(word)?word:word.charAt(0).toUpperCase()+word.slice(1).toLowerCase()).join(' ');
   }
   translated=translated.replace(/Ⅲ/g,'III').replace(/\s+/g,' ').trim();
-  for(let i=0;i<3;i++)translated=translated.replace(/\s+(?:III|R|The Master|The Bold|Urban|Prestige|Premier|Luxury|Innovation|Cargo|Hybrid|Electric|HEV|EV|Air|ix|C)$/i,'').trim();
+  for(let i=0;i<3;i++)translated=translated.replace(/\s+(?:III|R|The Master|The Bold|Urban|Prestige|Premier|Luxury|Innovation|Cargo|Hybrid|Electric|HEV|EV|Air|ix|C|Meister)$/i,'').trim();
   translated=({'Grand Carnival':'Carnival','Grand Starex':'Starex'})[translated]||translated;
+  if(/^The\s+K9$/i.test(translated))translated='K9';
   return translated||'N:A';
  }
  const makeName=value=>({'현대':'Hyundai','기아':'Kia','제네시스':'Genesis','쉐보레':'Chevrolet','한국GM':'Chevrolet','르노삼성':'Renault Korea','르노코리아':'Renault Korea','쌍용':'KG Mobility','KG모빌리티':'KG Mobility','벤츠':'Mercedes-Benz','메르세데스-벤츠':'Mercedes-Benz','BMW':'BMW','아우디':'Audi','폭스바겐':'Volkswagen','볼보':'Volvo','테슬라':'Tesla','토요타':'Toyota','렉서스':'Lexus','혼다':'Honda','랜드로버':'Land Rover','포르쉐':'Porsche','미니':'MINI','재규어':'Jaguar','포드':'Ford','링컨':'Lincoln'})[String(value||'').trim()]||localizedText(value);
