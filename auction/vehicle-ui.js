@@ -162,7 +162,7 @@
  }
  let catalogPromise;
  function catalogMap(ids){
-  if(!ids.some(id=>!/^AUC-\d+$|^HD-DEMO-\d+$/.test(id)))return Promise.resolve(new Map());
+  if(!ids.length)return Promise.resolve(new Map());
   if(!catalogPromise)catalogPromise=Promise.allSettled(['kolon','autobell'].map(p=>fetch('/auction/data/'+p+'-summary.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}))).then(rs=>new Map(rs.flatMap(r=>r.status==='fulfilled'&&Array.isArray(r.value)?r.value.map(c=>[c.id,c]):[])));
   return catalogPromise;
  }
@@ -170,3 +170,4 @@
  function snapshot(c){const img=mainImage(c);return {title:title(c),illustrative:img.illustrative,registration_number:registration(c),vin:vin(c),auction_starts_at:auctionDate(c)||null,photo_url:img.src||null,images:(c.images||[]).map(safeImage).filter(Boolean).slice(0,4),starting_bid_usd:c.starting_bid_usd??null,bidding_closes_at:deadline(c)||null,auction_house:source(c)};}
  window.BCSVehicles={registration,vin,auctionDate,deadline,title,source,mainImage,imageHTML,bindImages,logo,plate,starting,price,attribute,mileage,specificationLine,specCards,inspectionHTML,equipmentStatus,gallery,bindGallery,overviewFacts,countdown,card,bindCards,saveButton,bindSave,mountSample,catalogMap,mergeDb,snapshot,safeImage,previewUrl};
 })();
+
