@@ -6,15 +6,15 @@ const renderLogin=u=>{user=u;login.textContent=u?tr('My account'):tr('Client log
 currentUser().then(renderLogin);
 db.auth.onAuthStateChange((_event,session)=>renderLogin(session?.user||null));
 window.BCSAccounts={
- async decorate(button){if(button.disabled)return;button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Submit bid · approval required');try{const u=await currentUser();const active=await biddingEnabled(u);if(active){button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Review Demo Pre-Bid');}}catch(e){}},
+ async decorate(button){if(button.disabled)return;button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Submit pre-bid · approval required','Soumettre une pré-enchère · autorisation requise');try{const u=await currentUser();const active=await biddingEnabled(u);if(active){button.style.background='';button.removeAttribute('aria-disabled');button.textContent=tr('Review pre-bid','Vérifier la pré-enchère');}}catch(e){}},
  async sampleRequest(status){try{const u=await currentUser();if(await biddingEnabled(u)){message(status,tr('Your bidding access is active. This imported sample does not accept bids yet.','Votre accès aux enchères est actif. Cette annonce importée ne prend pas encore d’enchères.'));return;}await requestAccess(u);}catch(e){message(status,friendly(e),true);}},
  async request(){await requestAccess(await currentUser());},
  async submit(vehicle,amount,button,status){button.disabled=true;try{
  user=await currentUser();
  if(!user){sessionStorage.setItem('bcs-pending-vehicle',vehicle.id);sessionStorage.setItem('bcs-pending-amount',String(amount));await requestAccess(null);return;}
  await ensureProfile(user);if(!await biddingEnabled(user)){await requestAccess(user);return;}
- if(!await reviewBid(vehicle.id,amount))return;
- const saved=await saveBid(vehicle.id,amount);
+ if(!await reviewBid(vehicle.id,amount,false,vehicle))return;
+ const saved=await saveBid(vehicle.id,amount,vehicle);
  message(status,tr(saved.is_demo?'Demo bid saved':'Pre-bid saved',saved.is_demo?'Enchère de démonstration enregistrée':'Pré-enchère enregistrée')+': '+money(saved.maximum_bid_usd)+tr('. View or update it in My Bids.','. Retrouvez-la dans Mes enchères.'));
  sessionStorage.removeItem('bcs-pending-vehicle');sessionStorage.removeItem('bcs-pending-amount');
  }catch(e){message(status,friendly(e),true);}finally{button.disabled=false;status.classList.add('show');}},

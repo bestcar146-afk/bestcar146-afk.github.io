@@ -72,11 +72,11 @@ function render(){
 }
 function renderSummary(){
  const rows=vehicles.filter(v=>vBids(v).length).sort((a,b)=>compareDates(a,b)).map(v=>{
-  const vb=vBids(v),max=highest(vb),leaders=max===null?[]:activeBids(vb).filter(b=>Number(b.maximum_bid_usd)===max);
+  const vb=vBids(v),max=highest(vb),bidders=vb.slice().sort((a,b)=>Number(b.maximum_bid_usd)-Number(a.maximum_bid_usd));
   const withdrawn=vb.filter(b=>b.status==='withdrawn').length,removed=vb.filter(visibleRemoved).length;
-  return '<tr>'+dateCell(v)+'<td><strong data-raw>'+e(v.id)+'</strong><small>'+e(v.is_demo?tr('DEMO','DÉMO'):tr('REAL AUCTION','ENCHÈRE RÉELLE'))+'</small></td><td data-raw>'+e(v.title)+'</td><td><strong>'+e(max===null?'N:A':money(max))+'</strong><small>'+withdrawn+' '+e(tr('withdrawn','retirée(s)'))+' · '+removed+' '+e(tr('removed','masquée(s)'))+'</small></td><td>'+(leaders.length?leaders.map(b=>'<div data-customer><strong>'+e(clientName(b))+'</strong><small>'+e(client(b).company||'')+'</small></div>').join(''):'—')+(leaders.length>1?'<small>'+e(tr('Tied highest bids','Enchères maximales à égalité'))+'</small>':'')+'</td></tr>';
+  return '<tr>'+dateCell(v)+'<td><strong data-raw>'+e(v.id)+'</strong><small>'+e(v.is_demo?tr('DEMO','DÉMO'):tr('REAL AUCTION','ENCHÈRE RÉELLE'))+'</small></td><td data-raw>'+e(v.title)+'</td><td><strong>'+e(max===null?'N:A':money(max))+'</strong><small>'+withdrawn+' '+e(tr('withdrawn','retirée(s)'))+' · '+removed+' '+e(tr('removed','masquée(s)'))+'</small></td><td>'+(bidders.length?bidders.map(b=>'<div data-customer><strong>'+e(clientName(b))+'</strong><small>'+e(client(b).company||'')+' · '+e(money(b.maximum_bid_usd))+' · '+e(b.status==='active'?tr('Active','Active'):tr('Withdrawn','Retirée'))+(visibleRemoved(b)?' · '+e(tr('Removed by customer','Retirée par le client')):'')+'</small></div>').join(''):'—')+'</td></tr>';
  }).join('');
- $('bidSummary').innerHTML=rows?'<div class="table-wrap"><table><thead><tr>'+auctionDateHeader()+'<th>'+e(tr('Vehicle ID'))+'</th><th>'+e(tr('Vehicle Name','Nom du véhicule'))+'</th><th>'+e(tr('Highest Bid (USD)','Enchère la plus élevée (USD)'))+'</th><th>'+e(tr('Client','Client'))+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="empty">'+e(tr('No bids have been submitted yet.','Aucune enchère n’a encore été soumise.'))+'</p>';
+ $('bidSummary').innerHTML=rows?'<div class="table-wrap"><table><thead><tr>'+auctionDateHeader()+'<th>'+e(tr('Vehicle ID'))+'</th><th>'+e(tr('Vehicle Name','Nom du véhicule'))+'</th><th>'+e(tr('Highest Bid (USD)','Enchère la plus élevée (USD)'))+'</th><th>'+e(tr('Clients and bids','Clients et enchères'))+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="empty">'+e(tr('No bids have been submitted yet.','Aucune enchère n’a encore été soumise.'))+'</p>';
 }
 function renderVehicles(){
  const vs=filteredVehicles();const act=vs.filter(v=>!archived(v)),arc=vs.filter(v=>archived(v));
