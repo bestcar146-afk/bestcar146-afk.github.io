@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['auction/scripts/update_kolon.py', 'auction/scripts/update_autobell.py', 'auction/scripts/optimize_catalog.py', 'auction/scripts/prune_catalog.py', '.github/workflows/auction-kolon.yml']
+    paths: ['auction/scripts/update_kolon.py', 'auction/scripts/update_autobell.py', 'auction/scripts/update_kcarweekly.py', 'auction/scripts/optimize_catalog.py', 'auction/scripts/prune_catalog.py', '.github/workflows/auction-kolon.yml']
 permissions:
   contents: write
   pages: write
@@ -38,17 +38,21 @@ jobs:
         id: autobell
         if: always()
         run: python auction/scripts/update_autobell.py
+      - name: Refresh K Car weekly catalogue
+        id: kcarweekly
+        if: always()
+        run: python auction/scripts/update_kcarweekly.py
       - name: Remove expired public catalogue records
         if: always()
         run: python auction/scripts/prune_catalog.py
-      - name: Save complete Kolon snapshot
+      - name: Save complete auction snapshot
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add auction/index.html auction/kolon-refresh.json auction/data
           if ! git diff --cached --quiet; then
-            git commit -m "Refresh Kolon auction inventory"
+            git commit -m "Refresh auction inventory"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
@@ -64,5 +68,5 @@ jobs:
       - uses: actions/deploy-pages@v4
         if: always()
       - name: Report failed auction check
-        if: steps.kolon.outcome == 'failure' || steps.autobell.outcome == 'failure'
+        if: steps.kolon.outcome == 'failure' || steps.autobell.outcome == 'failure' || steps.kcarweekly.outcome == 'failure'
         run: exit 1
