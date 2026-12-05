@@ -31,6 +31,7 @@
   for(const [re,pair] of phrases)s=s.replace(re,fr?pair[1]:pair[0]);
   const more=[[ /최고급형/g,'Top trim','Haut de gamme' ],[/고급형/g,'High trim','Haut de gamme'],[/스페셜/g,'Special','Spéciale'],[/플러스/g,'Plus','Plus'],[/에디션/g,'Edition','Édition'],[/스타일/g,'Style','Style'],[/시그니처/g,'Signature','Signature'],[/프리미어/g,'Premier','Premier'],[/프라임/g,'Prime','Prime'],[/엘레강스/g,'Elegance','Élégance'],[/스포츠/g,'Sport','Sport'],[/리미티드/g,'Limited','Limitée'],[/해치백/g,'Hatchback','Berline à hayon'],[/웨건|왜건/g,'Wagon','Break'],[/장애인용/g,'Mobility adapted','Adapté PMR'],[/렌터카/g,'Rental','Location'],[/하이리무진/g,'High Limousine','Limousine haute'],[/리무진/g,'Limousine','Limousine'],[/프레지던트/g,'President','Président'],[/마스터/g,'Master','Master'],[/마이스터/g,'Meister','Meister']];
   for(const [re,en,french] of more)s=s.replace(re,fr?french:en);
+  s=s.replace(/\bmaseuteo\b/gi,'Master').replace(/\bmaiseuteo\b/gi,'Meister');
   if(/[가-힣]/.test(s))s=s.replace(/[가-힣]+/g,romanizeHangul);
   return s.replace(/\s+/g,' ').trim()||'N:A';
  }
@@ -45,9 +46,9 @@
    if(alias)translated=modelNames[alias];
    if(!translated){const stripped=raw.replace(/^(?:(?:디\s*)?올\s*뉴|더\s*뉴|뉴|신형|구형|더\s*)\s*/,'').replace(/\s*\([^)]*\)\s*$/,'').trim();const base=stripped.split(/\s+/).find(x=>/[가-힣]/.test(x));translated=modelNames[stripped]||modelNames[base]||localizedText(base||stripped);}
   }
-  raw=raw.replace(/^(?:Kia|Hyundai|Genesis|Chevrolet|Renault Korea|KG Mobility)\s+/i,'').replace(/^The\s+(?=K9\b)/i,'');
   if(!translated){
    let cleaned=raw.replace(/^\d{4}\s+/,'').replace(/\([^)]*\)/g,' ').replace(/\b(?:the\s+)?(?:all\s*[- ]?new|new)\b/ig,' ').replace(/\bhybrid\b|\bhev\b|\belectric\b|\bev\b/ig,' ').replace(/\s+/g,' ').trim();
+   cleaned=cleaned.replace(/^(?:Kia|Hyundai|Genesis|Chevrolet|Renault Korea|KG Mobility)\s+/i,'').replace(/^The\s+/i,'').trim();
    if(/^sorento\s+r$/i.test(cleaned))cleaned='Sorento';
    const tokens=cleaned.split(/\s+/).filter(Boolean);translated=tokens.map((word,i)=>/^(?:[A-Z0-9-]{1,4}|\d+(?:\.\d+)?[a-z]*)$/i.test(word)&&/[0-9]/.test(word)?word:word.charAt(0).toUpperCase()+word.slice(1).toLowerCase()).join(' ');
   }
