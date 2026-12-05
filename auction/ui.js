@@ -205,7 +205,7 @@ const has=x=>x!==null&&x!==undefined&&String(x).trim()!==''&&!/^(n[:/]?a|null|un
 const positive=x=>has(x)&&Number.isFinite(Number(x))&&Number(x)>0;
 const numeric=(value,max=0)=>has(value)&&Number.isFinite(Number(value))?Number(value).toLocaleString(locale,{maximumFractionDigits:max}):'N:A';
 const usd=(value,decimals=0)=>!has(value)||!Number.isFinite(Number(value))?'N:A':new Intl.NumberFormat(locale,{style:'currency',currency:'USD',currencyDisplay:fr?'narrowSymbol':'symbol',minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format(Number(value));
-const kst=value=>has(value)&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale,{timeZone:'Asia/Seoul',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:!fr}).format(new Date(value))+' (KST)':'N:A';
+const kst=value=>{if(!has(value)||!Number.isFinite(Date.parse(value)))return 'N:A';let s=new Intl.DateTimeFormat(locale,{timeZone:'Asia/Seoul',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:!fr}).format(new Date(value));if(!fr)s=s.replace(' at ',', ');return s+' (KST)';};
 const localDate=value=>has(value)&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale,{timeZone:'Asia/Seoul',year:'numeric',month:'short',day:'numeric'}).format(new Date(value)):'N:A';
 const paths={
  car:'<path d="M5 17H3v-5l2-3 2-4h10l2 4 2 3v5h-2M5 17h14M5 17v2m14-2v2M5 10h14M7 14h2m6 0h2"/>',

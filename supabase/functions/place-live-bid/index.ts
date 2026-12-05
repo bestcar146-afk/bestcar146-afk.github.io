@@ -49,17 +49,17 @@ Deno.serve(async (request: Request) => {
   }
   const vehicleId = typeof body.vehicleId === "string" ? body.vehicleId : "";
   const maximumBidUsd = Number(body.maximumBidUsd);
-  if (!/^(PA[A-Z0-9-]{6,40}|AUTOBELL-[A-Z0-9-]{4,60})$/.test(vehicleId) ||
+  if (!/^(PA[A-Z0-9-]{6,40}|AUTOBELL-[A-Z0-9-]{4,60}|KCAR-W-[A-Z0-9-]{10,80})$/.test(vehicleId) ||
       !Number.isFinite(maximumBidUsd) || maximumBidUsd <= 0 ||
       !Number.isSafeInteger(Math.round(maximumBidUsd * 100))) {
     return response(400, { code: "invalid_bid", error: "Enter a valid maximum bid amount." });
   }
 
   try {
-    const provider = vehicleId.startsWith("AUTOBELL-") ? "autobell" : "kolon";
+    const provider = vehicleId.startsWith("AUTOBELL-") ? "autobell" : vehicleId.startsWith("KCAR-W-") ? "kcarweekly" : "kolon";
     const [feed, fx] = await Promise.all([
       json(`${FEED_BASE}/${provider}-summary.json`),
-      provider === "autobell" ? json(`${FEED_BASE}/fx.json`) : Promise.resolve(null),
+      provider !== "kolon" ? json(`${FEED_BASE}/fx.json`) : Promise.resolve(null),
     ]);
     if (!Array.isArray(feed)) throw new Error("Live auction data is temporarily unavailable.");
     const listing = feed.find((item: Record<string, unknown>) => item?.id === vehicleId);
@@ -85,7 +85,7 @@ Deno.serve(async (request: Request) => {
         return response(503, { code: "price_unavailable", error: "The current starting amount is unavailable. Please try again later." });
       }
       startingBid = Math.round((currentKrw / fxRate) * 100) / 100;
-      auctionHouse = "Autobell Smart Auction";
+      auctionHouse = provider === "autobell" ? "Autobell Smart Auction" : "K Car Auction";
       auctionStartsAt = typeof listing.auctionStart === "string" && Number.isFinite(Date.parse(listing.auctionStart)) ? listing.auctionStart : null;
     }
     if (!Number.isFinite(startingBid) || startingBid <= 0 || maximumBidUsd < startingBid) {
@@ -99,8 +99,9 @@ Deno.serve(async (request: Request) => {
     if (typeof rawPhoto === "string") {
       try {
         const image = new URL(rawPhoto);
-        const allowedHost = provider === "kolon" ? image.hostname === "image.kolonautointernational.com" : image.hostname === "www.autobellglobal.com";
-        if (image.protocol === "https:" && allowedHost && !image.username && !image.password) photoUrl = image.href;
+        const allowedHost = provider === "kolon" ? image.hostname === "image.kolonautointernational.com" : provider === "autobell" ? image.hostname === "www.autobellglobal.com" : image.hostname === "www.kcarauction.com";
+        const allowedPath = provider !== "kcarweekly" || image.pathname.startsWith("/auction/IMAGE_UPLOAD/CAR/");
+        if (image.protocol === "https:" && allowedHost && allowedPath && !image.username && !image.password) photoUrl = image.href;
       } catch { /* Images are optional; the vehicle and bid remain reviewable by ID and title. */ }
     }
 

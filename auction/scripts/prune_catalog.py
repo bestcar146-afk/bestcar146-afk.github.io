@@ -13,7 +13,7 @@ def active(car, now):
 
 def prune(root=ROOT, now=None):
     now = now or datetime.now(timezone.utc)
-    for provider in ('kolon', 'autobell'):
+    for provider in ('kolon', 'autobell', 'kcarweekly'):
         summary = root / 'data' / (provider + '-summary.json')
         if not summary.exists():
             continue
