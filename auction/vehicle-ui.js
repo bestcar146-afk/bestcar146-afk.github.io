@@ -53,6 +53,7 @@
    const tokens=cleaned.split(/\s+/).filter(Boolean);translated=tokens.map((word,i)=>/^(?:[A-Z0-9-]{1,4}|\d+(?:\.\d+)?[a-z]*)$/i.test(word)&&/[0-9]/.test(word)?word:word.charAt(0).toUpperCase()+word.slice(1).toLowerCase()).join(' ');
   }
   translated=translated.replace(/Ⅲ/g,'III').replace(/\s+/g,' ').trim();
+  translated=translated.replace(/^(?:(?:The\s+)?All[- ]?New|The\s+New|New)\s+/i,'').replace(/^(?:Kia|Hyundai|Genesis|Chevrolet|Renault Korea|KG Mobility)\s+/i,'').replace(/^The\s+/i,'').trim();
   for(let i=0;i<3;i++)translated=translated.replace(/\s+(?:III|R|The Master|The Bold|Urban|Prestige|Premier|Luxury|Innovation|Cargo|Hybrid|Electric|HEV|EV|Air|ix|C|Meister)$/i,'').trim();
   translated=({'Grand Carnival':'Carnival','Grand Starex':'Starex'})[translated]||translated;
   if(/^The\s+K9$/i.test(translated))translated='K9';
