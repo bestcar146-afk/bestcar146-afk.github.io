@@ -50,7 +50,9 @@
    if(/^sorento\s+r$/i.test(cleaned))cleaned='Sorento';
    const tokens=cleaned.split(/\s+/).filter(Boolean);translated=tokens.map((word,i)=>/^(?:[A-Z0-9-]{1,4}|\d+(?:\.\d+)?[a-z]*)$/i.test(word)&&/[0-9]/.test(word)?word:word.charAt(0).toUpperCase()+word.slice(1).toLowerCase()).join(' ');
   }
-  translated=translated.replace(/\b(?:Hybrid|Electric|HEV|EV)\b/ig,'').replace(/\s+/g,' ').trim();
+  translated=translated.replace(/Ⅲ/g,'III').replace(/\s+/g,' ').trim();
+  for(let i=0;i<3;i++)translated=translated.replace(/\s+(?:III|R|The Master|The Bold|Urban|Prestige|Premier|Luxury|Innovation|Cargo|Hybrid|Electric|HEV|EV|Air|ix|C)$/i,'').trim();
+  translated=({'Grand Carnival':'Carnival','Grand Starex':'Starex'})[translated]||translated;
   return translated||'N:A';
  }
  const makeName=value=>({'현대':'Hyundai','기아':'Kia','제네시스':'Genesis','쉐보레':'Chevrolet','한국GM':'Chevrolet','르노삼성':'Renault Korea','르노코리아':'Renault Korea','쌍용':'KG Mobility','KG모빌리티':'KG Mobility','벤츠':'Mercedes-Benz','메르세데스-벤츠':'Mercedes-Benz','BMW':'BMW','아우디':'Audi','폭스바겐':'Volkswagen','볼보':'Volvo','테슬라':'Tesla','토요타':'Toyota','렉서스':'Lexus','혼다':'Honda','랜드로버':'Land Rover','포르쉐':'Porsche','미니':'MINI','재규어':'Jaguar','포드':'Ford','링컨':'Lincoln'})[String(value||'').trim()]||localizedText(value);
