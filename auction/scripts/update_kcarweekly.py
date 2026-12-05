@@ -15,8 +15,14 @@ PAGE_SIZE = 10
 MAX_PAGES = 300
 WORKERS = 8
 KST = timezone(timedelta(hours=9))
+DESKTOP_USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+    'AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/132.0.0.0 Safari/537.36'
+)
 LIST_PATH = '/kcar/auction/weekly_auction/colAuction.do?PAGE_TYPE=wCfm&LANE_TYPE={lane}'
 LIST_ENDPOINT = '/kcar/auction/getAuctionCarList_ajax.do'
+DETAIL_PATH = '/kcar/auction/weekly_detail/auction_detail_view.do'
 BRANDS = {
     '현대': 'Hyundai', '기아': 'Kia', '제네시스': 'Genesis', '쉐보레': 'Chevrolet',
     '한국GM': 'Chevrolet', '르노코리아': 'Renault Korea', '르노삼성': 'Renault Samsung',
@@ -150,6 +156,55 @@ def image_urls(row):
     return list(dict.fromkeys(images))
 
 
+def detail_image_urls(row):
+    """Read the full-size public gallery paths embedded in K Car's detail page."""
+    car_id = str(row.get('CAR_ID') or '')
+    auction_id = str(row.get('AUC_CD') or '')
+    if not re.fullmatch(r'CA[A-Z0-9]+', car_id) or not auction_id:
+        raise ValueError('K Car weekly listing has invalid detail-page identifiers')
+
+    query = urllib.parse.urlencode({
+        'PAGE_TYPE': 'wCfm',
+        'CAR_ID': car_id,
+        'AUC_CD': auction_id,
+        'CLIENT_TZ': 'Etc/GMT-9',
+    })
+    referer = BASE + LIST_PATH.format(lane='A')
+    request = urllib.request.Request(
+        BASE + DETAIL_PATH + '?' + query,
+        headers={
+            'User-Agent': DESKTOP_USER_AGENT,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Referer': referer,
+        },
+    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=35) as response:
+                page = response.read().decode('utf-8', errors='replace')
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+
+    # K Car embeds every gallery image path in the desktop detail page, even
+    # though its listing API returns only the cover image. Use the full-size
+    # _1180 variants and preserve their source order for the website gallery.
+    pattern = re.compile(
+        rf"/auction/IMAGE_UPLOAD/CAR/[0-9]+/{re.escape(car_id)}/"
+        rf"{re.escape(car_id)}[A-Za-z0-9]+_1180\.(?:jpe?g|png|webp)",
+        re.I,
+    )
+    paths = list(dict.fromkeys(pattern.findall(page)))
+    images = [urllib.parse.urljoin(BASE, path) for path in paths]
+    if not images:
+        raise ValueError(f'K Car detail page did not expose photos for {car_id}')
+    if len(images) > 100:
+        raise ValueError(f'K Car detail page returned an unexpected photo count for {car_id}')
+    return images
+
+
 def brand_name(value):
     value = str(value or '').strip()
     return BRANDS.get(value, value or 'N:A')
@@ -251,16 +306,20 @@ def main():
         identity = f"KCAR-W-{row['AUC_CD']}-{row['CAR_ID']}"
         fingerprint = hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         cached = previous.get(identity)
-        if cached and (cached[1].get('sourceFingerprint') or cached[0].get('sourceFingerprint')) == fingerprint:
+        if (cached
+                and cached[1].get('gallerySource') == 'public-detail-page-v1'
+                and (cached[1].get('sourceFingerprint') or cached[0].get('sourceFingerprint')) == fingerprint):
             images = cached[1]['images']
             summary = build_record(row, images)
             detail = summary.pop('detail')
             detail['sourceFingerprint'] = fingerprint
+            detail['gallerySource'] = 'public-detail-page-v1'
             return summary, detail
-        images = image_urls(row)
+        images = detail_image_urls(row)
         summary = build_record(row, images)
         detail = summary.pop('detail')
         detail['sourceFingerprint'] = fingerprint
+        detail['gallerySource'] = 'public-detail-page-v1'
         return summary, detail
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
         records = list(pool.map(convert, rows))
