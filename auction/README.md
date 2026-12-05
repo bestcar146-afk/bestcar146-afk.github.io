@@ -40,3 +40,18 @@ Registration does not auto-submit pending bids: the client returns to the select
 Admin → Clients & bidding access provides Activate/Deactivate controls. Activation is manual after external verification; it does not record or process a payment. Deactivation leaves existing bids in place. Admin → Admin WhatsApp stores the public contact in `auction_contact` (international digits, no `+`). Clients can only read that contact. An empty number displays an honest unavailable-contact message rather than routing to an unverified recipient.
 
 Client bidding controls recheck access before review/save; database RLS enforces it independently. `qa/admin-test.cjs` verifies admin rendering and the non-admin gate. Live rollback tests verified self-activation/inactive insert rejection, admin activation, permitted active bids, revocation, preserved withdrawal and protected contact settings.
+
+### Approved bilingual redesign (December 2026)
+
+The shared presentation files are `ui.js`, `vehicle-ui.js`, and `approved-redesign.css`. The existing public catalog loaders, exchange-rate calculator, inventory refresh scripts and workflows remain independent. The public source inventory does not contain an actual registration plate in either current summary; plate-specific source fields are accepted only if supplied, and otherwise display N:A. The actual auction start is shown separately from the bid deadline; do not derive it from a deadline. Existing demo images are clearly marked illustrative; when no matching source image exists the interface shows an honest unavailable-photo placeholder.
+
+Apply `sql/approved-redesign.sql` once before releasing the cache-busted frontend. It adds nullable vehicle metadata, authenticated bid-removal events retaining the previous amount/status, admin-only archive history, reversible saved snapshots, winner snapshots/audit and non-confidential own-bid outcome status. Existing bids aren't deleted; winner revocation removes only the current result projection while the audit retains it. Old saved-vehicle hard-delete access is intentionally disabled, rather than allowing an obsolete cached UI to destroy snapshots. Existing real-bidding-disabled policies, authorization, minimum bids and server deadlines are unchanged.
+
+Build all three bundles (`portal.js`, `catalog.js`, and `admin.js`) with `npm ci && npm run build` from `auction/`. Run these regression tests from the repository root:
+
+- `node auction/tests/bid-access.cjs`
+- `node auction/tests/saved-vehicles.cjs`
+- `node auction/tests/redesign-helpers.cjs`
+- `python auction/scripts/test_catalog_lifecycle.py`
+
+For code rollback, revert only the redesign commit(s) so newer automated inventory snapshots remain intact; leave the additive history migration in place to retain records. Do not drop archive/removal/audit tables during rollback. Older cached saved-removal controls cannot permanently delete a snapshot after the migration.

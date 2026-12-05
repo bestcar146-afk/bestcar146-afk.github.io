@@ -5,6 +5,6 @@
   },
   "private": true,
   "scripts": {
-    "build": "esbuild src/portal.js src/catalog.js --bundle --outdir=. --minify --target=es2020 --format=iife"
+    "build": "esbuild src/portal.js src/catalog.js src/admin.js --bundle --outdir=. --minify --target=es2020 --format=iife"
   }
 }
