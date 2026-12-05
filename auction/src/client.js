@@ -22,26 +22,45 @@ export function friendly(error){
 function err(en,fr){const e=new Error(tr(en,fr));e.bcsLocalized=true;return e;}
 export async function currentUser(){const {data,error}=await db.auth.getUser();if(error)return null;return data.user;}
 export async function ensureProfile(user){const {data,error}=await db.from('profiles').select('user_id').eq('user_id',user.id).maybeSingle();if(error)throw error;if(!data){const m=user.user_metadata||{};const {error:e}=await db.from('profiles').insert({user_id:user.id,full_name:String(m.full_name||'').slice(0,200),company:String(m.company||'').slice(0,200),phone:String(m.phone||'').slice(0,50)});if(e&&e.code!=='23505')throw e;}}
-export async function saveBid(vehicleId,amount){
+async function saveLiveBid(vehicleId,amount){
+ const {data,error}=await db.functions.invoke('place-live-bid',{body:{vehicleId,maximumBidUsd:amount}});
+ if(error){let detail;try{detail=await error.context?.json();}catch{}const e=new Error(detail?.error||error.message);e.code=detail?.code||error.code;e.bcsLocalized=true;throw e;}
+ if(!data?.bid)throw err('The pre-bid could not be confirmed. Please refresh the listing and try again.','La pré-enchère n’a pas pu être confirmée. Actualisez l’annonce puis réessayez.');
+ return {...data.bid,is_demo:false};
+}
+export async function saveBid(vehicleId,amount,listing=null){
  const user=await currentUser();if(!user)throw err('Please log in again before saving your bid.','Veuillez vous reconnecter avant d’enregistrer votre enchère.');
- await requireBiddingAccess();const {data:v,error:ve}=await db.from('vehicles').select('*').eq('id',vehicleId).single();if(ve)throw ve;
- if(!v.is_demo)throw err('Real bidding is not yet enabled. Please contact BEST CAR STAR for confirmed terms.','Les enchères réelles ne sont pas encore activées. Contactez BEST CAR STAR pour connaître les conditions.');
+ await requireBiddingAccess();const {data:v,error:ve}=await db.from('vehicles').select('*').eq('id',vehicleId).maybeSingle();if(ve)throw ve;
+ if(listing){
+  if(listing.id!==vehicleId)throw err('The listing changed. Refresh and try again.','L’annonce a changé. Actualisez puis réessayez.');
+  const close=listing.close||listing.bidding_closes_at,start=window.BCSVehicles?.starting(listing)??listing.starting_bid_usd;
+  if((listing.bidStatus||listing.status)!=='open'||!close||Date.parse(close)<=Date.now())throw err('Bidding has closed for this vehicle.','Les enchères sont clôturées pour ce véhicule.');
+  if(!Number.isFinite(amount)||amount<Number(start)||Math.abs(amount*100-Math.round(amount*100))>0.0001)throw err('Enter a valid USD amount of at least '+money(start)+'.','Saisissez un montant valide en USD d’au moins '+money(start)+'.');
+  return saveLiveBid(vehicleId,amount);
+ }
+ if(ve)throw ve;if(!v)throw err('This vehicle listing could not be found. Refresh and try again.','Cette annonce est introuvable. Actualisez puis réessayez.');
  if(v.status!=='open'||new Date(v.bidding_closes_at)<=new Date())throw err('Bidding has closed for this vehicle.','Les enchères sont clôturées pour ce véhicule.');
  if(!Number.isFinite(amount)||amount<Number(v.starting_bid_usd)||Math.abs(amount*100-Math.round(amount*100))>0.0001)throw err('Enter a valid USD amount of at least '+money(v.starting_bid_usd)+'.','Saisissez un montant valide en USD d’au moins '+money(v.starting_bid_usd)+'.');
+ if(!v.is_demo)return saveLiveBid(vehicleId,amount);
  const {data:old,error:oe}=await db.from('bids').select('id').eq('user_id',user.id).eq('vehicle_id',vehicleId).maybeSingle();if(oe)throw oe;
  const query=old?db.from('bids').update({maximum_bid_usd:amount,status:'active'}).eq('id',old.id).eq('user_id',user.id):db.from('bids').insert({user_id:user.id,vehicle_id:vehicleId,maximum_bid_usd:amount});
  const {data,error}=await query.select('id,maximum_bid_usd,updated_at').single();if(error)throw error;return {...data,is_demo:v.is_demo};
 }
 export async function withdrawBid(id){const user=await currentUser();if(!user)throw err('Please log in again.','Veuillez vous reconnecter.');const {error}=await db.from('bids').update({status:'withdrawn'}).eq('id',id).eq('user_id',user.id).select('id').single();if(error)throw error;}
 export async function removeBid(id){const user=await currentUser();if(!user)throw err('Please log in again.','Veuillez vous reconnecter.');const {error}=await db.from('auction_bid_removals').insert({bid_id:id}).select('id,removed_at').single();if(error)throw error;}
-export async function reviewBid(vehicleId,amount,withdraw=false){
+export async function reviewBid(vehicleId,amount,withdraw=false,listing=null){
  if(!withdraw)await requireBiddingAccess();
- const {data:v,error}=await db.from('vehicles').select('*').eq('id',vehicleId).single();if(error)throw error;
- if(!withdraw&&!v.is_demo)throw err('Real bidding is not yet enabled.','Les enchères réelles ne sont pas encore activées.');
+ let v,error;
+ if(listing){
+  if(listing.id!==vehicleId)throw err('The listing changed. Refresh and try again.','L’annonce a changé. Actualisez puis réessayez.');
+  v={id:vehicleId,title:window.BCSVehicles?.title(listing)||listing.title||vehicleId,auction_house:window.BCSVehicles?.source(listing)||listing.source||'Others',bidding_closes_at:listing.close||listing.bidding_closes_at,status:listing.bidStatus||listing.status||'open',starting_bid_usd:window.BCSVehicles?.starting(listing)??listing.starting_bid_usd,is_demo:false};
+ }else{const result=await db.from('vehicles').select('*').eq('id',vehicleId).single();v=result.data;error=result.error;}
+ if(error)throw error;
  if(v.status!=='open'||new Date(v.bidding_closes_at)<=new Date())throw err('The deadline has passed. This bid can no longer be changed.','La date limite est dépassée. Cette enchère ne peut plus être modifiée.');
  if(!withdraw&&(!Number.isFinite(amount)||amount<Number(v.starting_bid_usd)||Math.abs(amount*100-Math.round(amount*100))>0.0001))throw err('Enter a valid maximum of at least '+money(v.starting_bid_usd)+'.','Saisissez un maximum valide d’au moins '+money(v.starting_bid_usd)+'.');
  return new Promise(resolve=>{
-  const dialog=document.createElement('dialog');dialog.className='bcs-dialog';dialog.innerHTML=`<h2>${tr(withdraw?'Withdraw this bid?':'Review your maximum bid',withdraw?'Retirer cette enchère ?':'Vérifier votre enchère maximale')}</h2><p><strong data-raw>${esc(v.title)}</strong><br><span data-raw>${esc(v.id)}</span></p><p>${tr('Auction house')}: <strong data-raw>${esc(v.auction_house)}</strong></p><p style="font-size:26px;font-weight:750">${money(amount)} USD</p><p>${tr('Bidding Deadline')}: ${esc(date(v.bidding_closes_at))}</p><p>${withdraw?tr('Your bid will no longer be active. You may submit again before the deadline.','Votre enchère ne sera plus active. Vous pouvez en soumettre une autre avant la date limite.'):tr('This is your vehicle-only maximum. Auction fees, transport, handling and shipping are additional.','Il s’agit de votre maximum pour le véhicule seul. Les frais de vente, de transport, de gestion et d’expédition s’ajoutent.')}</p>${v.is_demo?'<p><strong>'+tr('DEMO · No purchase authorization or deposit.','DÉMO · Aucune autorisation d’achat ni dépôt.')+'</strong></p><p>'+tr('USD maximum covers the vehicle only. Fees and shipping are additional; estimates are not a final invoice.','Le maximum en USD couvre seulement le véhicule. Les frais et l’expédition s’ajoutent ; les estimations ne sont pas une facture.')+'</p><p><a href="/auction/bidding-guide/" target="_blank" rel="noopener">'+tr('Currency, fees, deposits & bidding authorization','Devise, frais, dépôts et autorisation d’enchérir')+' ↗</a></p>':''}<div class="dialog-actions"><button class="button btn btn-secondary" type="button" data-cancel>${tr('Go back','Retour')}</button><button class="button btn btn-primary" type="button" data-confirm>${withdraw?tr('Confirm withdrawal','Confirmer le retrait'):tr('Confirm maximum bid','Confirmer l’enchère maximale')}</button></div>`;
+  const liveNote=!v.is_demo?'<p>'+tr('This saves your maximum with BEST CAR STAR for admin review. It is not sent to the auction house automatically.','Votre maximum est enregistré auprès de BEST CAR STAR pour examen par l’administrateur. Il n’est pas automatiquement transmis à la maison de vente.')+'</p>':'';
+  const dialog=document.createElement('dialog');dialog.className='bcs-dialog';dialog.innerHTML=`<h2>${tr(withdraw?'Withdraw this bid?':'Review your maximum bid',withdraw?'Retirer cette enchère ?':'Vérifier votre enchère maximale')}</h2><p><strong data-raw>${esc(v.title)}</strong><br><span data-raw>${esc(v.id)}</span></p><p>${tr('Auction house')}: <strong data-raw>${esc(v.auction_house)}</strong></p><p style="font-size:26px;font-weight:750">${money(amount)} USD</p><p>${tr('Bidding Deadline')}: ${esc(date(v.bidding_closes_at))}</p><p>${withdraw?tr('Your bid will no longer be active. You may submit again before the deadline.','Votre enchère ne sera plus active. Vous pouvez en soumettre une autre avant la date limite.'):tr('This is your vehicle-only maximum. Auction fees, transport, handling and shipping are additional.','Il s’agit de votre maximum pour le véhicule seul. Les frais de vente, de transport, de gestion et d’expédition s’ajoutent.')}</p>${liveNote}${v.is_demo?'<p><strong>'+tr('DEMO · No purchase authorization or deposit.','DÉMO · Aucune autorisation d’achat ni dépôt.')+'</strong></p><p>'+tr('USD maximum covers the vehicle only. Fees and shipping are additional; estimates are not a final invoice.','Le maximum en USD couvre seulement le véhicule. Les frais et l’expédition s’ajoutent ; les estimations ne sont pas une facture.')+'</p><p><a href="/auction/bidding-guide/" target="_blank" rel="noopener">'+tr('Currency, fees, deposits & bidding authorization','Devise, frais, dépôts et autorisation d’enchérir')+' ↗</a></p>':''}<div class="dialog-actions"><button class="button btn btn-secondary" type="button" data-cancel>${tr('Go back','Retour')}</button><button class="button btn btn-primary" type="button" data-confirm>${withdraw?tr('Confirm withdrawal','Confirmer le retrait'):tr('Confirm maximum bid','Confirmer l’enchère maximale')}</button></div>`;
   document.body.append(dialog);const finish=value=>{dialog.close();dialog.remove();resolve(value);};dialog.querySelector('[data-cancel]').onclick=()=>finish(false);dialog.querySelector('[data-confirm]').onclick=()=>finish(true);dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false);});dialog.showModal();
  });
 }
