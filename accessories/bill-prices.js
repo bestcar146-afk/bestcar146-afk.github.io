@@ -104,6 +104,11 @@ window.billPrices = {
         "price": 5000,
         "date": "2026-11-16",
         "name": "Rear-View Mirror Cover"
+      },
+      "B741": {
+        "price": 23000,
+        "date": "2026-11-16",
+        "name": "Trunk Molding"
       }
     },
     "Bongo III": {
@@ -130,6 +135,28 @@ window.billPrices = {
     },
     "Tucson": {
       "A472": {
+        "price": 25000,
+        "date": "2025-08-22",
+        "name": "Chrome Window Visor — Installation Included"
+      }
+    },
+    "Santa Fe DM": {
+      "C503": {
+        "price": 25000,
+        "date": "2025-08-22",
+        "name": "Chrome Window Visor — Installation Included"
+      },
+      "C504": {
+        "price": 25000,
+        "date": "2025-08-22",
+        "name": "Chrome Window Visor — Installation Included"
+      },
+      "D631": {
+        "price": 25000,
+        "date": "2025-08-22",
+        "name": "Chrome Window Visor — Installation Included"
+      },
+      "D632": {
         "price": 25000,
         "date": "2025-08-22",
         "name": "Chrome Window Visor — Installation Included"
@@ -674,70 +701,70 @@ window.billPrices = {
       "2026-11-01",
       "Door Handle Cover",
       16000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Rear Garnish (Red)",
       26000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Rear Molding",
       15000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Bumper Guard",
       20000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Ladder",
       30000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Side Molding",
       12000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Front Trim (handwriting unclear)",
       45000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Trunk Trim",
       20000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Chrome Hood Trim",
       21000,
-      false
+      true
     ],
     [
       "Veracruz",
       "2026-11-01",
       "Fender Molding",
       45000,
-      false
+      true
     ]
   ]
 };
