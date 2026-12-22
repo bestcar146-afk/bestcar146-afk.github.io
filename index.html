@@ -29,12 +29,26 @@ footer{background:var(--navy2);color:#dfe8f0;padding:46px 0 28px}.footer-title{c
 .mobile-more{display:none}
 </style>
 <link rel="canonical" href="https://bestcarstar.com/" />
+
+<style>
+.bcs-platform-nav{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 12px}
+.bcs-platform-nav a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid #9eb6cd;border-radius:8px;background:#eef5fc;color:#10243b;font-weight:700;font-size:14px;text-decoration:none}
+.bcs-platform-nav a:hover{background:#dbeafb}
+.bcs-platform-nav a:focus-visible{outline:3px solid #1177f2;outline-offset:2px}
+.bcs-platform-nav [lang="fr"],html:lang(fr) .bcs-platform-nav [lang="en"]{display:none}
+html:lang(fr) .bcs-platform-nav [lang="fr"]{display:inline}
+</style>
 </head>
 <body>
 <header><div class="container header-inner">
   <div class="brand"><div class="logo">BCS</div><div><div class="brand-title">BEST CAR STAR</div><div class="brand-sub" data-i18n="brand_subtitle">Korean Vehicle Sourcing</div></div></div>
   <div class="lang"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="fr">Français</option></select></div>
-</div></header>
+</div>
+<div class="container"><nav class="bcs-platform-nav" aria-label="Best Car Star"><!-- Cross-platform navigation -->
+<a href="/auction/"><span lang="en">Auctions</span><span lang="fr">Enchères</span></a>
+<a href="/accessories/"><span lang="en">Accessories</span><span lang="fr">Accessoires</span></a>
+</nav></div>
+</header>
 
 <section class="hero"><div class="container">
   <div class="eyebrow" data-i18n="hero_eyebrow">DIRECT PURCHASE · KOREA</div>
