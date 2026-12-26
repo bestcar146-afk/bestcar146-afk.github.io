@@ -1,7 +1,7 @@
 {
   "pair": "USD/KRW",
-  "krw_per_usd": 1334.7206,
+  "krw_per_usd": 1335.0714,
   "source": "FX provider consensus",
   "source_url": "Frankfurter + ExchangeRate-API",
-  "as_of": "2026-12-25T20:13:48.682437+00:00"
+  "as_of": "2026-12-26T00:19:04.788833+00:00"
 }
