@@ -1,9 +1,9 @@
 {
   "bank": "Hana Bank",
   "rate_type": "TT_BUY",
-  "krw_per_usd": 1315.9,
-  "quoted_at": "2026-12-29T17:17:33+09:00",
-  "checked_at": "2026-12-29T17:17:53.642587+09:00",
+  "krw_per_usd": 1319.3,
+  "quoted_at": "2026-12-30T16:52:53+09:00",
+  "checked_at": "2026-12-30T16:52:58.234238+09:00",
   "source_url": "https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do",
   "status": "ok",
   "update_interval_hours": 24
